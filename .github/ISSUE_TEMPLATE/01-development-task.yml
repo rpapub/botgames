@@ -1,0 +1,98 @@
+name: Development Task
+description: Create a development task for implementing features, components, or improvements
+title: "[DEV] "
+labels: ["type:feature", "status:backlog"]
+projects: ["rpapub/6"]
+body:
+  - type: input
+    id: component
+    attributes:
+      label: Component/Module
+      description: Which component or module does this task relate to?
+      placeholder: e.g., solver-engine, scheduler-service, browser-runner
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: Task priority level
+      options:
+        - P0 - Critical (blocks other work)
+        - P1 - High (important for current sprint)
+        - P2 - Medium (normal priority)
+        - P3 - Low (nice to have)
+      default: 2
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Task Description
+      description: Detailed description of what needs to be implemented
+      placeholder: |
+        Describe the feature, component, or improvement to be implemented.
+        Include any relevant context or background information.
+    validations:
+      required: true
+
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirements Reference
+      description: Link to requirements documents or design specifications
+      placeholder: |
+        REQ-FUNC-208, SOL-COMP-002
+        Related to: #issue-number
+        Design document: docs/solution-design/components/example.md
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance Criteria
+      description: What must be true for this task to be considered complete?
+      options:
+        - label: Implementation follows design specifications
+          required: false
+        - label: Unit tests written and passing
+          required: false
+        - label: Integration tests written and passing
+          required: false
+        - label: Code follows project style guidelines
+          required: false
+        - label: Documentation updated (if applicable)
+          required: false
+        - label: Manual testing completed
+          required: false
+
+  - type: textarea
+    id: technical_notes
+    attributes:
+      label: Technical Notes
+      description: Implementation notes, dependencies, or technical considerations
+      placeholder: |
+        - Dependencies on other components
+        - Specific algorithms or patterns to use
+        - Performance considerations
+        - Integration points
+    validations:
+      required: false
+
+  - type: dropdown
+    id: effort
+    attributes:
+      label: Estimated Effort
+      description: Rough estimate of implementation effort
+      options:
+        - XS (< 1 day)
+        - S (1-2 days)
+        - M (3-5 days)
+        - L (1-2 weeks)
+        - XL (> 2 weeks)
+      default: 2
+    validations:
+      required: false

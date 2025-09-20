@@ -1,0 +1,73 @@
+# Project Management Configuration
+# GitHub repository and project settings
+
+github:
+  org: rpapub
+  repo: botgames
+  project_number: 6
+  default_assignee: cprima
+
+# Default labels applied to new issues
+default_labels:
+  - "status:backlog"
+
+# Automatic project assignment
+auto_add_to_project: true
+
+# Issue template mappings
+templates:
+  development: "01-development-task.yml"
+  bug: "02-bug-report.yml"
+  design: "03-design-document.yml"
+  integration: "04-integration-task.yml"
+
+# Component configurations
+components:
+  scheduler:
+    labels: ["component:scheduler"]
+    team: "infrastructure"
+
+  solver:
+    labels: ["component:solver"]
+    team: "algorithms"
+
+  browser-runner:
+    labels: ["component:browser-runner"]
+    team: "automation"
+
+  runbook-api:
+    labels: ["component:runbook-api"]
+    team: "infrastructure"
+
+  control-panel:
+    labels: ["component:control-panel"]
+    team: "frontend"
+
+  sdk:
+    labels: ["component:sdk"]
+    team: "infrastructure"
+
+# Priority mappings
+priorities:
+  p0:
+    label: "priority:p0-critical"
+    description: "Critical - blocks other work"
+  p1:
+    label: "priority:p1-high"
+    description: "High - important for current sprint"
+  p2:
+    label: "priority:p2-medium"
+    description: "Medium - normal priority"
+  p3:
+    label: "priority:p3-low"
+    description: "Low - nice to have"
+
+# Status workflow
+status_workflow:
+  - "status:backlog"
+  - "status:ready"
+  - "status:in-progress"
+  - "status:review"
+  - "status:testing"
+  - "status:done"
+  - "status:blocked"

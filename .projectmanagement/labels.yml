@@ -1,0 +1,167 @@
+# GitHub Labels Configuration
+# Using Solarized color scheme for consistency
+# Reference: https://ethanschoonover.com/solarized/
+
+# Solarized Colors:
+# base03: #002b36 (darkest)
+# base02: #073642
+# base01: #586e75
+# base00: #657b83
+# base0:  #839496
+# base1:  #93a1a1
+# base2:  #eee8d5
+# base3:  #fdf6e3 (lightest)
+# yellow: #b58900
+# orange: #cb4b16
+# red:    #dc322f
+# magenta:#d33682
+# violet: #6c71c4
+# blue:   #268bd2
+# cyan:   #2aa198
+# green:  #859900
+
+status_labels:
+  - name: "status:backlog"
+    color: "586e75"  # base01
+    description: "Task is in the backlog, not yet started"
+
+  - name: "status:ready"
+    color: "2aa198"  # cyan
+    description: "Task is ready to be worked on"
+
+  - name: "status:in-progress"
+    color: "268bd2"  # blue
+    description: "Task is currently being worked on"
+
+  - name: "status:review"
+    color: "6c71c4"  # violet
+    description: "Task is completed, awaiting review"
+
+  - name: "status:testing"
+    color: "d33682"  # magenta
+    description: "Task is in testing phase"
+
+  - name: "status:done"
+    color: "859900"  # green
+    description: "Task is completed and verified"
+
+  - name: "status:blocked"
+    color: "dc322f"  # red
+    description: "Task is blocked by external dependencies"
+
+priority_labels:
+  - name: "priority:p0-critical"
+    color: "dc322f"  # red
+    description: "Critical priority - blocks other work"
+
+  - name: "priority:p1-high"
+    color: "cb4b16"  # orange
+    description: "High priority - important for current sprint"
+
+  - name: "priority:p2-medium"
+    color: "b58900"  # yellow
+    description: "Medium priority - normal development work"
+
+  - name: "priority:p3-low"
+    color: "657b83"  # base00
+    description: "Low priority - nice to have features"
+
+component_labels:
+  - name: "component:scheduler"
+    color: "268bd2"  # blue
+    description: "Tasks related to the Scheduler service"
+
+  - name: "component:solver"
+    color: "6c71c4"  # violet
+    description: "Tasks related to the Solver Engine"
+
+  - name: "component:browser-runner"
+    color: "2aa198"  # cyan
+    description: "Tasks related to the Browser Runner service"
+
+  - name: "component:runbook-api"
+    color: "859900"  # green
+    description: "Tasks related to the Runbook API service"
+
+  - name: "component:control-panel"
+    color: "d33682"  # magenta
+    description: "Tasks related to the Control Panel UI"
+
+  - name: "component:sdk"
+    color: "cb4b16"  # orange
+    description: "Tasks related to the generated SDK"
+
+  - name: "component:integration"
+    color: "93a1a1"  # base1
+    description: "Tasks involving integration between components"
+
+  - name: "component:infrastructure"
+    color: "073642"  # base02
+    description: "Tasks related to build, deployment, and infrastructure"
+
+type_labels:
+  - name: "type:feature"
+    color: "859900"  # green
+    description: "New feature implementation"
+
+  - name: "type:bug"
+    color: "dc322f"  # red
+    description: "Bug fix or issue resolution"
+
+  - name: "type:documentation"
+    color: "93a1a1"  # base1
+    description: "Documentation creation or updates"
+
+  - name: "type:test"
+    color: "b58900"  # yellow
+    description: "Test implementation or test improvements"
+
+  - name: "type:refactor"
+    color: "6c71c4"  # violet
+    description: "Code refactoring without behavior changes"
+
+  - name: "type:performance"
+    color: "2aa198"  # cyan
+    description: "Performance optimization or improvements"
+
+  - name: "type:security"
+    color: "cb4b16"  # orange
+    description: "Security-related improvements or fixes"
+
+effort_labels:
+  - name: "effort:xs"
+    color: "eee8d5"  # base2
+    description: "Extra small effort (< 1 day)"
+
+  - name: "effort:s"
+    color: "839496"  # base0
+    description: "Small effort (1-2 days)"
+
+  - name: "effort:m"
+    color: "657b83"  # base00
+    description: "Medium effort (3-5 days)"
+
+  - name: "effort:l"
+    color: "586e75"  # base01
+    description: "Large effort (1-2 weeks)"
+
+  - name: "effort:xl"
+    color: "073642"  # base02
+    description: "Extra large effort (> 2 weeks)"
+
+phase_labels:
+  - name: "phase:1-core"
+    color: "268bd2"  # blue
+    description: "Phase 1: Core infrastructure and services"
+
+  - name: "phase:2-integration"
+    color: "6c71c4"  # violet
+    description: "Phase 2: Service integration and workflows"
+
+  - name: "phase:3-optimization"
+    color: "2aa198"  # cyan
+    description: "Phase 3: Performance and optimization"
+
+  - name: "phase:4-enhancement"
+    color: "b58900"  # yellow
+    description: "Phase 4: Feature enhancements and polish"

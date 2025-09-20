@@ -1,0 +1,100 @@
+name: Bug Report
+description: Report a bug or issue with existing functionality
+title: "[BUG] "
+labels: ["type:bug", "status:backlog", "priority:p2-medium"]
+projects: ["rpapub/6"]
+body:
+  - type: input
+    id: component
+    attributes:
+      label: Affected Component
+      description: Which component or module is affected by this bug?
+      placeholder: e.g., solver-engine, scheduler-service, browser-runner
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: How severe is this bug?
+      options:
+        - Critical (system broken, data loss)
+        - High (major feature broken)
+        - Medium (minor feature broken)
+        - Low (cosmetic or minor issue)
+      default: 2
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Clear and concise description of the bug
+      placeholder: Describe what happened that was unexpected
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps_to_reproduce
+    attributes:
+      label: Steps to Reproduce
+      description: Steps to reproduce the behavior
+      placeholder: |
+        1. Go to '...'
+        2. Click on '...'
+        3. Run command '...'
+        4. See error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: Expected Behavior
+      description: What you expected to happen
+      placeholder: Describe the expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual_behavior
+    attributes:
+      label: Actual Behavior
+      description: What actually happened
+      placeholder: Describe what actually happened
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Information about your environment
+      placeholder: |
+        - OS: Windows 11
+        - Python version: 3.12
+        - PowerShell version: 7.4
+        - Browser: Chrome 120
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs
+      description: Add any relevant log output or error messages
+      placeholder: Paste relevant logs here (remove sensitive information)
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Additional Context
+      description: Any other context about the problem
+      placeholder: Add any other relevant information about the bug
+    validations:
+      required: false

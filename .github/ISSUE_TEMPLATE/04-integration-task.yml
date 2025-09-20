@@ -1,0 +1,135 @@
+name: Integration Task
+description: Tasks involving integration between services or components
+title: "[INTEGRATION] "
+labels: ["type:feature", "component:integration", "status:backlog", "priority:p1-high"]
+projects: ["rpapub/6"]
+body:
+  - type: input
+    id: services
+    attributes:
+      label: Services/Components Involved
+      description: Which services or components need to be integrated?
+      placeholder: e.g., scheduler-service ↔ runbook-api, solver-engine ↔ browser-runner
+    validations:
+      required: true
+
+  - type: dropdown
+    id: integration_type
+    attributes:
+      label: Integration Type
+      description: What type of integration is this?
+      options:
+        - API Integration (HTTP/REST)
+        - Data Model Alignment
+        - Event/Message Passing
+        - Shared Configuration
+        - End-to-End Workflow
+        - Contract Testing
+        - Service Discovery
+        - Error Handling/Recovery
+    validations:
+      required: true
+
+  - type: textarea
+    id: integration_description
+    attributes:
+      label: Integration Description
+      description: Describe what needs to be integrated and how
+      placeholder: |
+        Describe the integration requirements:
+        - What data flows between services?
+        - What APIs or interfaces are involved?
+        - What is the expected behavior?
+    validations:
+      required: true
+
+  - type: textarea
+    id: current_state
+    attributes:
+      label: Current State
+      description: What is the current state of these components?
+      placeholder: |
+        - Are the services implemented independently?
+        - Do contracts/interfaces exist?
+        - What integration points already exist?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: integration_requirements
+    attributes:
+      label: Integration Requirements
+      description: What needs to be implemented for this integration?
+      options:
+        - label: API contracts defined
+          required: false
+        - label: Data models aligned
+          required: false
+        - label: Error handling implemented
+          required: false
+        - label: Authentication/authorization
+          required: false
+        - label: Performance optimization
+          required: false
+        - label: Monitoring and logging
+          required: false
+        - label: Contract tests written
+          required: false
+        - label: End-to-end tests written
+          required: false
+        - label: Documentation updated
+          required: false
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: What other work needs to be completed first?
+      placeholder: |
+        - Component A must be implemented first
+        - API contracts need to be defined
+        - Shared data models need to be agreed upon
+        - Related issues: #123, #456
+    validations:
+      required: false
+
+  - type: textarea
+    id: success_criteria
+    attributes:
+      label: Success Criteria
+      description: How will you know this integration is working correctly?
+      placeholder: |
+        - Services can communicate successfully
+        - Error scenarios are handled gracefully
+        - Performance meets requirements
+        - Tests pass consistently
+    validations:
+      required: true
+
+  - type: dropdown
+    id: complexity
+    attributes:
+      label: Integration Complexity
+      description: How complex is this integration?
+      options:
+        - Simple (straightforward API calls)
+        - Medium (requires coordination)
+        - Complex (significant changes required)
+        - Very Complex (architectural changes)
+      default: 1
+    validations:
+      required: true
+
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks and Mitigations
+      description: What could go wrong and how to address it?
+      placeholder: |
+        - Risk: Service A changes break Service B
+        - Mitigation: Use contract testing
+
+        - Risk: Performance bottlenecks
+        - Mitigation: Load testing and monitoring
+    validations:
+      required: false

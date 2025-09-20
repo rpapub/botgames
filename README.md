@@ -92,6 +92,21 @@ BotGames emphasizes **engineering excellence** through:
 
 The platform serves as both a practical automated gameplay solution and a reference implementation for advanced microservices patterns, constraint-based reasoning, and human behavior simulation techniques.
 
+## License and Attribution
+
+This project is licensed under the **Creative Commons Attribution 4.0 International License (CC BY 4.0)**.
+
+You are free to use, share, and adapt this work for any purpose, including commercial use, as long as you provide appropriate attribution.
+
+**Attribution Example:**
+```
+Based on BotGames by Christian Prior-Mamulyan
+https://github.com/rpapub/botgames
+Licensed under CC BY 4.0
+```
+
+For full license details, see [LICENSE](LICENSE). For contributor information, see [AUTHORS.md](AUTHORS.md).
+
 ---
 
 *For development documentation, see [CONTRIBUTING.md](CONTRIBUTING.md). For technical architecture details, see [docs/](docs/).*

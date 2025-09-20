@@ -1,0 +1,117 @@
+name: Design Document
+description: Create or update design documentation, ADRs, or technical specifications
+title: "[DESIGN] "
+labels: ["type:documentation", "status:backlog", "priority:p1-high"]
+projects: ["rpapub/6"]
+body:
+  - type: dropdown
+    id: document_type
+    attributes:
+      label: Document Type
+      description: What type of design document is needed?
+      options:
+        - ADR (Architecture Decision Record)
+        - Component Design (SOL-COMP-XXX)
+        - API Design (SOL-API-XXX)
+        - Requirements Document (REQ-XXX-XXX)
+        - Integration Design (SOL-INT-XXX)
+        - Deployment Design (SOL-DEPLOY-XXX)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: document_id
+    attributes:
+      label: Document ID
+      description: Document identifier (if known)
+      placeholder: e.g., ADR-0004, SOL-COMP-003, REQ-FUNC-400
+    validations:
+      required: false
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Document Scope
+      description: What will this document cover?
+      placeholder: |
+        Describe the scope and boundaries of the design document.
+        What components, systems, or decisions will be documented?
+    validations:
+      required: true
+
+  - type: textarea
+    id: background
+    attributes:
+      label: Background/Context
+      description: Why is this documentation needed?
+      placeholder: |
+        - What problem does this solve?
+        - What gaps in documentation exist?
+        - What decisions need to be recorded?
+    validations:
+      required: true
+
+  - type: textarea
+    id: stakeholders
+    attributes:
+      label: Stakeholders
+      description: Who needs this documentation?
+      placeholder: |
+        - Developers implementing the component
+        - Architects reviewing the design
+        - Future maintainers
+        - Integration teams
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: deliverables
+    attributes:
+      label: Document Deliverables
+      description: What should be included in this document?
+      options:
+        - label: Architecture diagrams
+          required: false
+        - label: API specifications
+          required: false
+        - label: Data model definitions
+          required: false
+        - label: Integration patterns
+          required: false
+        - label: Error handling strategy
+          required: false
+        - label: Performance considerations
+          required: false
+        - label: Security requirements
+          required: false
+        - label: Testing strategy
+          required: false
+        - label: Deployment instructions
+          required: false
+
+  - type: textarea
+    id: related_documents
+    attributes:
+      label: Related Documents
+      description: Links to related requirements, designs, or ADRs
+      placeholder: |
+        - Relates to: REQ-FUNC-208
+        - Builds on: SOL-COMP-001
+        - References: ADR-0002
+    validations:
+      required: false
+
+  - type: dropdown
+    id: urgency
+    attributes:
+      label: Urgency
+      description: How urgently is this documentation needed?
+      options:
+        - Immediate (blocks current work)
+        - This Sprint (needed for current sprint)
+        - Next Sprint (needed for upcoming work)
+        - Future (nice to have)
+      default: 1
+    validations:
+      required: true

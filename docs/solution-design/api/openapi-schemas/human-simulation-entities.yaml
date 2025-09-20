@@ -1,0 +1,539 @@
+# Human Behavior Simulation Entities
+# Detailed entities for realistic human simulation in browser automation
+
+components:
+  schemas:
+
+    # ---------- Typing Simulation (REQ-FUNC-307) ----------
+    TypingSequence:
+      type: object
+      required: [text, actions, total_duration_ms]
+      properties:
+        text: { type: string, description: "Original text to be typed" }
+        actions:
+          type: array
+          items: { $ref: '#/components/schemas/TypingAction' }
+          description: "Sequence of typing actions with timing"
+
+        total_duration_ms: { type: integer, minimum: 0 }
+        character_count: { type: integer, minimum: 0 }
+        error_count: { type: integer, minimum: 0 }
+        correction_count: { type: integer, minimum: 0 }
+
+        # Metadata
+        generated_at: { type: number }
+        persona_id: { $ref: './actor-persona-entities.yaml#/components/schemas/Persona/properties/id' }
+        seed_used: { type: integer }
+
+    TypingAction:
+      type: object
+      required: [type, timestamp_ms]
+      properties:
+        type: { type: string, enum: [keypress, backspace, pause, error_correction] }
+        timestamp_ms: { type: integer, minimum: 0, description: "Relative timestamp from sequence start" }
+
+        # Character data
+        character: { type: string, maxLength: 1, description: "Character for keypress actions" }
+        is_special_key: { type: boolean, default: false }
+
+        # Timing data
+        duration_ms: { type: integer, minimum: 0, description: "How long this action takes" }
+        delay_before_ms: { type: integer, minimum: 0, description: "Delay before this action" }
+
+        # Error context
+        is_error: { type: boolean, default: false }
+        is_correction: { type: boolean, default: false }
+        corrects_position: { type: integer, minimum: 0, description: "Position being corrected" }
+
+        # Humanization factors
+        fatigue_factor: { type: number, minimum: 0.0, maximum: 5.0, default: 1.0 }
+        complexity_factor: { type: number, minimum: 0.0, maximum: 5.0, default: 1.0 }
+
+    TypingMetrics:
+      type: object
+      properties:
+        # Performance metrics
+        effective_wpm: { type: number, minimum: 0 }
+        raw_wpm: { type: number, minimum: 0 }
+        accuracy_percentage: { type: number, minimum: 0, maximum: 100 }
+
+        # Timing metrics
+        average_keystroke_interval_ms: { type: number, minimum: 0 }
+        keystroke_interval_variance: { type: number, minimum: 0 }
+
+        # Error metrics
+        error_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+        correction_efficiency: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        # Pattern analysis
+        character_pair_timings:
+          type: object
+          additionalProperties: { type: number }
+          description: "Average timing for specific character pairs"
+
+        common_error_patterns:
+          type: array
+          items: { $ref: '#/components/schemas/ErrorPattern' }
+
+    CharacterPairTiming:
+      type: object
+      required: [pair, average_ms, variance_ms, sample_count]
+      properties:
+        pair: { type: string, minLength: 2, maxLength: 2 }
+        average_ms: { type: number, minimum: 0 }
+        variance_ms: { type: number, minimum: 0 }
+        sample_count: { type: integer, minimum: 1 }
+
+        # Difficulty classification
+        difficulty: { type: string, enum: [easy, medium, hard, very_hard] }
+        hand_coordination: { type: string, enum: [same_hand, different_hands, thumb] }
+
+    # ---------- Error Simulation (REQ-FUNC-308) ----------
+    ErrorSimulation:
+      type: object
+      required: [target_character, actions, error_type]
+      properties:
+        target_character: { type: string, maxLength: 1 }
+        actions:
+          type: array
+          items: { $ref: '#/components/schemas/TypingAction' }
+
+        error_type: { type: string, enum: [substitution, insertion, deletion, transposition] }
+        correction_applied: { type: boolean }
+        detection_delay_ms: { type: integer, minimum: 0 }
+
+        # Error context
+        position_in_word: { type: integer, minimum: 0 }
+        word_familiarity: { type: number, minimum: 0.0, maximum: 1.0 }
+        fatigue_influence: { type: number, minimum: 0.0, maximum: 1.0 }
+
+    ErrorPattern:
+      type: object
+      required: [pattern_type, frequency, contexts]
+      properties:
+        pattern_type: { type: string, enum: [character_substitution, common_misspelling, keyboard_adjacent, fatigue_induced] }
+        frequency: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        # Pattern context
+        contexts:
+          type: array
+          items: { type: string }
+          description: "Contexts where this pattern occurs"
+
+        # Common substitutions
+        character_mappings:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+          description: "Maps characters to common error substitutions"
+
+        # Correction behavior
+        average_detection_time_ms: { type: number, minimum: 0 }
+        correction_success_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+
+    CorrectionBehavior:
+      type: object
+      required: [style, detection_time_ms, correction_actions]
+      properties:
+        style: { type: string, enum: [immediate, batch, perfectionist, ignore] }
+        detection_time_ms: { type: integer, minimum: 0 }
+
+        correction_actions:
+          type: array
+          items: { $ref: '#/components/schemas/CorrectionAction' }
+
+        # Correction efficiency
+        success_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+        attempts_required: { type: integer, minimum: 1 }
+
+    CorrectionAction:
+      type: object
+      required: [action_type, target_position]
+      properties:
+        action_type: { type: string, enum: [backspace, select_word, select_all, cursor_move] }
+        target_position: { type: integer, minimum: 0 }
+        character_count: { type: integer, minimum: 0 }
+
+        # Timing
+        execution_time_ms: { type: integer, minimum: 0 }
+        pause_after_ms: { type: integer, minimum: 0 }
+
+    # ---------- Decision Timing (REQ-FUNC-309) ----------
+    DecisionTiming:
+      type: object
+      required: [base_time_ms, total_time_ms, factors]
+      properties:
+        base_time_ms: { type: integer, minimum: 0 }
+        total_time_ms: { type: integer, minimum: 0 }
+
+        # Timing factors
+        factors: { $ref: '#/components/schemas/DecisionFactors' }
+
+        # Breakdown
+        complexity_time_ms: { type: integer, minimum: 0 }
+        confidence_time_ms: { type: integer, minimum: 0 }
+        hesitation_time_ms: { type: integer, minimum: 0 }
+        skill_adjustment_ms: { type: integer }
+
+        # Context
+        game_context: { $ref: './game-entities.yaml#/components/schemas/GameContext' }
+        candidate_pool_size: { type: integer, minimum: 0 }
+
+    DecisionFactors:
+      type: object
+      properties:
+        # Complexity factors
+        complexity_score: { type: number, minimum: 0.0, maximum: 10.0 }
+        constraint_count: { type: integer, minimum: 0 }
+        vocabulary_size: { type: integer, minimum: 0 }
+
+        # Confidence factors
+        confidence_score: { type: number, minimum: 0.0, maximum: 1.0 }
+        uncertainty_level: { type: number, minimum: 0.0, maximum: 1.0 }
+        strategy_agreement: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        # Situational factors
+        turn_number: { type: integer, minimum: 1 }
+        time_pressure: { type: number, minimum: 0.0, maximum: 1.0 }
+        emotional_state: { $ref: './actor-persona-entities.yaml#/components/schemas/EmotionalState' }
+
+    HesitationPattern:
+      type: object
+      required: [trigger_type, duration_ms, frequency]
+      properties:
+        trigger_type: { type: string, enum: [high_uncertainty, complex_state, emotional_response, fatigue] }
+        duration_ms:
+          type: array
+          items: { type: integer }
+          minItems: 2
+          maxItems: 2
+          description: "Duration range [min, max]"
+
+        frequency: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        # Behavioral markers
+        behavioral_indicators:
+          type: array
+          items: { type: string }
+          description: "Observable behaviors during hesitation"
+
+        # Recovery patterns
+        recovery_time_ms: { type: integer, minimum: 0 }
+        post_hesitation_speed_change: { type: number, minimum: 0.0, maximum: 5.0 }
+
+    # ---------- Attention and Focus (REQ-FUNC-310) ----------
+    AttentionState:
+      type: object
+      required: [current_focus_level, accumulated_fatigue, last_updated]
+      properties:
+        current_focus_level: { type: number, minimum: 0.0, maximum: 1.0 }
+        accumulated_fatigue: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        # Attention tracking
+        focus_duration_ms: { type: integer, minimum: 0 }
+        distraction_count: { type: integer, minimum: 0 }
+        last_distraction_at: { type: number }
+
+        # Recovery status
+        in_recovery: { type: boolean, default: false }
+        recovery_start_time: { type: number }
+        recovery_duration_ms: { type: integer, minimum: 0 }
+
+        # Timestamps
+        session_start_time: { type: number }
+        last_updated: { type: number }
+
+    DistractionEvent:
+      type: object
+      required: [trigger_type, duration_ms, impact_severity]
+      properties:
+        trigger_type: { type: string, enum: [internal, external, fatigue_induced, emotional] }
+        duration_ms: { type: integer, minimum: 0 }
+        impact_severity: { type: string, enum: [minimal, moderate, significant, severe] }
+
+        # Context
+        occurred_at: { type: number }
+        game_phase: { type: string, enum: [opening, midgame, endgame, critical] }
+        pre_distraction_focus: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        # Recovery data
+        recovery_time_ms: { type: integer, minimum: 0 }
+        post_distraction_focus: { type: number, minimum: 0.0, maximum: 1.0 }
+
+    FatigueAccumulation:
+      type: object
+      required: [current_level, accumulation_rate, recovery_rate]
+      properties:
+        current_level: { type: number, minimum: 0.0, maximum: 1.0 }
+        accumulation_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+        recovery_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        # Fatigue effects
+        performance_degradation: { type: number, minimum: 0.0, maximum: 1.0 }
+        error_rate_increase: { type: number, minimum: 0.0, maximum: 5.0 }
+        decision_time_increase: { type: number, minimum: 0.0, maximum: 5.0 }
+
+        # Recovery mechanisms
+        natural_recovery_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+        break_recovery_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+
+    # ---------- Human Behavior Patterns ----------
+    BehaviorPattern:
+      type: object
+      required: [pattern_id, pattern_type, confidence, observations]
+      properties:
+        pattern_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        pattern_type: { type: string, enum: [typing, timing, error, attention, emotional] }
+        confidence: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        # Pattern data
+        observations: { type: integer, minimum: 1 }
+        statistical_significance: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        # Pattern characteristics
+        characteristics:
+          type: object
+          additionalProperties: { type: number }
+          description: "Numerical characteristics of the pattern"
+
+        # Context information
+        contexts:
+          type: array
+          items: { type: string }
+          description: "Contexts where this pattern is observed"
+
+        # Temporal data
+        first_observed: { type: number }
+        last_observed: { type: number }
+        stability_score: { type: number, minimum: 0.0, maximum: 1.0 }
+
+    HumanBaseline:
+      type: object
+      required: [baseline_id, source, metrics]
+      properties:
+        baseline_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        source: { type: string, description: "Source of baseline data" }
+        version: { type: string }
+
+        # Baseline metrics
+        metrics: { $ref: '#/components/schemas/BaselineMetrics' }
+
+        # Population data
+        sample_size: { type: integer, minimum: 1 }
+        demographics: { $ref: '#/components/schemas/Demographics' }
+
+        # Quality indicators
+        confidence_interval: { type: number, minimum: 0.0, maximum: 1.0 }
+        collection_date: { type: number }
+
+    BaselineMetrics:
+      type: object
+      properties:
+        # Typing baselines
+        typing_speed_distribution: { $ref: '#/components/schemas/DistributionData' }
+        keystroke_timing_distribution: { $ref: '#/components/schemas/DistributionData' }
+
+        # Error baselines
+        error_rate_distribution: { $ref: '#/components/schemas/DistributionData' }
+        error_type_frequencies:
+          type: object
+          additionalProperties: { type: number }
+
+        # Decision timing baselines
+        decision_time_distribution: { $ref: '#/components/schemas/DistributionData' }
+        complexity_scaling_factors: { $ref: '#/components/schemas/DistributionData' }
+
+        # Attention baselines
+        focus_duration_distribution: { $ref: '#/components/schemas/DistributionData' }
+        distraction_frequency_distribution: { $ref: '#/components/schemas/DistributionData' }
+
+    DistributionData:
+      type: object
+      required: [mean, std_dev, sample_size]
+      properties:
+        mean: { type: number }
+        std_dev: { type: number, minimum: 0 }
+        sample_size: { type: integer, minimum: 1 }
+
+        # Distribution shape
+        skewness: { type: number }
+        kurtosis: { type: number }
+
+        # Percentiles
+        percentiles:
+          type: object
+          properties:
+            p1: { type: number }
+            p5: { type: number }
+            p10: { type: number }
+            p25: { type: number }
+            p50: { type: number }
+            p75: { type: number }
+            p90: { type: number }
+            p95: { type: number }
+            p99: { type: number }
+
+    Demographics:
+      type: object
+      properties:
+        # Age distribution
+        age_groups:
+          type: object
+          additionalProperties: { type: number }
+
+        # Experience distribution
+        gaming_experience_groups:
+          type: object
+          additionalProperties: { type: number }
+
+        # Skill distribution
+        skill_level_groups:
+          type: object
+          additionalProperties: { type: number }
+
+        # Geographic distribution
+        regions:
+          type: object
+          additionalProperties: { type: number }
+
+    # ---------- Validation and Quality Assurance ----------
+    HumanLikenessScore:
+      type: object
+      required: [overall_score, component_scores, validation_timestamp]
+      properties:
+        overall_score: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        component_scores:
+          type: object
+          properties:
+            typing_realism: { type: number, minimum: 0.0, maximum: 1.0 }
+            timing_realism: { type: number, minimum: 0.0, maximum: 1.0 }
+            error_realism: { type: number, minimum: 0.0, maximum: 1.0 }
+            attention_realism: { type: number, minimum: 0.0, maximum: 1.0 }
+            behavioral_consistency: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        # Statistical validation
+        statistical_tests:
+          type: array
+          items: { $ref: '#/components/schemas/StatisticalTest' }
+
+        # Recommendations
+        improvement_recommendations:
+          type: array
+          items: { type: string }
+
+        # Metadata
+        validation_timestamp: { type: number }
+        baseline_version: { type: string }
+        validator_version: { type: string }
+
+    StatisticalTest:
+      type: object
+      required: [test_name, test_statistic, p_value, passed]
+      properties:
+        test_name: { type: string, enum: [kolmogorov_smirnov, chi_square, anderson_darling, shapiro_wilk] }
+        test_statistic: { type: number }
+        p_value: { type: number, minimum: 0.0, maximum: 1.0 }
+        passed: { type: boolean }
+
+        # Test configuration
+        significance_level: { type: number, minimum: 0.0, maximum: 1.0, default: 0.05 }
+        effect_size: { type: number }
+
+        # Test details
+        sample_size: { type: integer, minimum: 1 }
+        degrees_of_freedom: { type: integer, minimum: 0 }
+
+    # ---------- Real-time Simulation Control ----------
+    SimulationController:
+      type: object
+      required: [controller_id, status, active_simulations]
+      properties:
+        controller_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        status: { type: string, enum: [idle, running, paused, error] }
+
+        active_simulations:
+          type: array
+          items: { $ref: '#/components/schemas/ActiveSimulation' }
+
+        # Performance monitoring
+        performance_metrics: { $ref: '#/components/schemas/SimulationPerformanceMetrics' }
+
+        # Resource limits
+        max_concurrent_simulations: { type: integer, minimum: 1, maximum: 100, default: 10 }
+        memory_limit_mb: { type: number, minimum: 100, maximum: 10000, default: 1000 }
+
+    ActiveSimulation:
+      type: object
+      required: [simulation_id, persona_id, status, start_time]
+      properties:
+        simulation_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        persona_id: { $ref: './actor-persona-entities.yaml#/components/schemas/Persona/properties/id' }
+        status: { type: string, enum: [initializing, running, paused, completed, error] }
+
+        # Timing
+        start_time: { type: number }
+        last_activity: { type: number }
+        estimated_completion: { type: number }
+
+        # Resource usage
+        memory_usage_mb: { type: number, minimum: 0 }
+        cpu_usage_percent: { type: number, minimum: 0, maximum: 100 }
+
+        # Progress tracking
+        actions_completed: { type: integer, minimum: 0 }
+        current_phase: { type: string }
+
+    SimulationPerformanceMetrics:
+      type: object
+      properties:
+        # Aggregate performance
+        total_simulations: { type: integer, minimum: 0 }
+        active_simulations: { type: integer, minimum: 0 }
+        completed_simulations: { type: integer, minimum: 0 }
+        failed_simulations: { type: integer, minimum: 0 }
+
+        # Resource usage
+        total_memory_usage_mb: { type: number, minimum: 0 }
+        average_cpu_usage_percent: { type: number, minimum: 0, maximum: 100 }
+
+        # Performance metrics
+        average_simulation_duration_ms: { type: number, minimum: 0 }
+        actions_per_second: { type: number, minimum: 0 }
+
+        # Quality metrics
+        average_human_likeness_score: { type: number, minimum: 0.0, maximum: 1.0 }
+        validation_pass_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+
+    # ---------- Configuration and Presets ----------
+    HumanSimulationPreset:
+      type: object
+      required: [preset_id, name, persona_template, description]
+      properties:
+        preset_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        name: { type: string, maxLength: 100 }
+        description: { type: string, maxLength: 500 }
+
+        # Preset configuration
+        persona_template: { $ref: './actor-persona-entities.yaml#/components/schemas/Persona' }
+
+        # Validation settings
+        validation_thresholds: { $ref: '#/components/schemas/ValidationThresholds' }
+
+        # Performance targets
+        performance_targets: { $ref: './actor-persona-entities.yaml#/components/schemas/PerformanceTargets' }
+
+        # Usage metadata
+        usage_count: { type: integer, minimum: 0 }
+        success_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+        last_used: { type: number }
+
+    ValidationThresholds:
+      type: object
+      properties:
+        minimum_human_likeness: { type: number, minimum: 0.0, maximum: 1.0, default: 0.8 }
+        typing_realism_threshold: { type: number, minimum: 0.0, maximum: 1.0, default: 0.85 }
+        timing_realism_threshold: { type: number, minimum: 0.0, maximum: 1.0, default: 0.85 }
+        error_pattern_threshold: { type: number, minimum: 0.0, maximum: 1.0, default: 0.8 }
+        behavioral_consistency_threshold: { type: number, minimum: 0.0, maximum: 1.0, default: 0.9 }

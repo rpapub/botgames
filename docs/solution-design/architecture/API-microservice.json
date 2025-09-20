@@ -1,0 +1,72 @@
+[
+{
+"id": "API-1",
+"description": "Microservices + HTTP: clear separation of UI (controlpanel), orchestration (runbook-api / jobs-api), execution (browser-runner), and scheduling (scheduler).",
+"priority": "High "
+},
+{
+"id": "API-2",
+"description": "No shared business logic between services; communicate via JSON over HTTP; generated models from schemas allowed via SDK.",
+"priority": "High "
+},
+{
+"id": "API-3",
+"description": "SELECTED APPROACH: Generate SDK from JSON schemas and OpenAPI specs. Services import generated models (botgames_sdk.models) and clients (botgames_sdk.clients) for type safety and consistency.",
+"priority": "High "
+},
+{
+"id": "API-4",
+"description": "Security: all mutating endpoints require X-Token; idempotency on /permits/complete with Idempotency-Key: permit.",
+"priority": "High "
+},
+{
+"id": "API-5",
+"description": "Runbook-API ↔ Runner: long-poll GET /v1/runbooks/{R}/next → 200 {permit,lane/payload,…} or 204; POST /v1/permits/{P}/complete proxies to Scheduler; optional /v1/events for best-effort status pings.",
+"priority": "High "
+},
+{
+"id": "API-6",
+"description": "Scheduler endpoints: POST /v1/permits/request → {permit,due\_ts,deadline\_ts}; POST /v1/permits/complete {permit,status}; POST /v1/sessions/{S}/pause|/resume|/complete; GET /v1/sessions/{S}.",
+"priority": "High "
+},
+{
+"id": "API-7",
+"description": "Jobs API (earlier draft, superseded by runbook focus but informative): POST /v1/jobs, GET /v1/jobs, GET /v1/jobs/{id}, POST /v1/jobs/{id}/cancel, DELETE /v1/jobs/{id}; runner pull model: POST /v1/runners/claim, progress/result/heartbeat/ack-canceled endpoints.",
+"priority": "Info (superseded later by runbook APIs) "
+},
+{
+"id": "API-8",
+"description": "Control panel (HTMX) talks to APIs over HTTP only; enqueue/cancel/monitor via server-rendered HTML; periodic polling for lists.",
+"priority": "Medium "
+},
+{
+"id": "API-9",
+"description": "Deployment: each service runs its own Uvicorn; recommended start order: jobs-api/runbook-api → browser-runner (N×) → controlpanel; can swap in Redis/Postgres in API without changing HTTP contracts.",
+"priority": "Medium "
+},
+{
+"id": "API-10",
+"description": "Future streaming: add SSE endpoint /v1/jobs/{id}/events (progress streaming) — optional extension to HTTP contracts.",
+"priority": "Low "
+},
+{
+"id": "API-11",
+"description": "Async status events pattern: runner fires small POSTs to /v1/events with per-call timeout ≤100 ms; fire-and-forget; failures ignored.",
+"priority": "Medium "
+},
+{
+"id": "API-12",
+"description": "Runner uses HTTP long-poll with high/None timeouts client-side; server returns 204 when no work, 200 with next step when ready (brokered by Runbook-API).",
+"priority": "Medium "
+},
+{
+"id": "API-13",
+"description": "UPDATED RECOMMENDATION: Use generated SDK package (botgames_sdk) for models and API clients only. SDK contains ONLY generated code and pure utilities; NO business logic or service-specific code.",
+"priority": "High "
+},
+{
+"id": "API-14",
+"description": "SDK generation pipeline: schemas/v1/*.json → Pydantic models; schemas/v1/openapi/*.yaml → typed HTTP clients. Generated via 'make sdk' or 'pwsh scripts/generate-sdk.ps1'. Services pin SDK versions independently.",
+"priority": "High "
+}
+]

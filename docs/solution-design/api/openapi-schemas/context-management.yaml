@@ -1,0 +1,308 @@
+# Context Management Entities
+# Per-runbook context management with turn/round addressing and family-specific slices
+
+components:
+  schemas:
+
+    # ---------- Core Context Management ----------
+    RunbookContext:
+      type: object
+      description: "Per-runbook context object updated each turn/round with family-specific slices"
+      properties:
+        runbook_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        current_play: { type: integer, minimum: 0 }
+        current_round: { type: integer, minimum: 0 }
+        current_turn: { type: integer, minimum: 0 }
+        created_at: { type: number, description: "Context creation timestamp (monotonic)" }
+        updated_at: { type: number, description: "Last update timestamp (monotonic)" }
+
+        # Family-specific context slices
+        wordle: { $ref: '#/components/schemas/WordleContextSlice' }
+        rpa_challenge: { $ref: '#/components/schemas/RPAChallengeContextSlice' }
+
+        # Global context metadata
+        metadata:
+          type: object
+          properties:
+            total_plays: { type: integer, minimum: 0 }
+            completed_plays: { type: integer, minimum: 0 }
+            error_count: { type: integer, minimum: 0 }
+            last_error: { type: string }
+            inference_log:
+              type: array
+              items: { $ref: '#/components/schemas/InferenceRecord' }
+
+    # ---------- Context Update Operations ----------
+    ContextUpdateRequest:
+      type: object
+      required: [operation, play, round, turn]
+      properties:
+        operation: { type: string, enum: [merge, set, patch] }
+        play: { type: integer, minimum: 0 }
+        round: { type: integer, minimum: 0 }
+        turn: { type: integer, minimum: 0 }
+        family: { type: string, enum: [wordle, rpa_challenge] }
+        data: { type: object, additionalProperties: true }
+        inference_flags:
+          type: object
+          description: "Mark which fields are inferred vs provided"
+          additionalProperties: { type: boolean }
+
+    ContextSnapshot:
+      type: object
+      required: [runbook_id, snapshot_time, context]
+      properties:
+        runbook_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        snapshot_time: { type: number, description: "Snapshot timestamp (monotonic)" }
+        play: { type: integer, minimum: 0 }
+        round: { type: integer, minimum: 0 }
+        turn: { type: integer, minimum: 0 }
+        context: { $ref: '#/components/schemas/RunbookContext' }
+        checksum: { type: string, description: "Context data checksum for validation" }
+
+    ContextDelta:
+      type: object
+      required: [from_address, to_address, changes]
+      properties:
+        from_address: { $ref: '#/components/schemas/TurnAddress' }
+        to_address: { $ref: '#/components/schemas/TurnAddress' }
+        operation: { type: string, enum: [merge, set, patch] }
+        changes:
+          type: object
+          additionalProperties: true
+          description: "Changed fields with old and new values"
+        applied_at: { type: number, description: "When delta was applied (monotonic)" }
+
+    TurnAddress:
+      type: object
+      required: [play, round, turn]
+      properties:
+        play: { type: integer, minimum: 0 }
+        round: { type: integer, minimum: 0 }
+        turn: { type: integer, minimum: 0 }
+
+    InferenceRecord:
+      type: object
+      required: [field_path, value, source, timestamp]
+      properties:
+        field_path: { type: string, description: "Dot notation path to field (e.g., 'wordle.rounds.0.k')" }
+        value: { type: string, description: "Inferred or provided value" }
+        source: { type: string, enum: [provided, inferred, default] }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        inference_method: { type: string }  # e.g., "grid_analysis", "selector_probe", "default_config"
+        timestamp: { type: number, description: "When inference was made (monotonic)" }
+        turn_address: { $ref: '#/components/schemas/TurnAddress' }
+
+    # ---------- Wordle Context Slice ----------
+    WordleContextSlice:
+      type: object
+      properties:
+        current_round: { type: integer, minimum: 0 }
+        rounds:
+          type: array
+          items: { $ref: '#/components/schemas/WordleRoundContext' }
+        game_config:
+          type: object
+          properties:
+            default_k: { type: integer, minimum: 3, maximum: 10, description: "Default word length" }
+            default_m: { type: integer, minimum: 3, maximum: 10, description: "Default max attempts" }
+            word_list: { type: string, description: "Word list identifier" }
+        statistics:
+          type: object
+          properties:
+            total_rounds: { type: integer, minimum: 0 }
+            completed_rounds: { type: integer, minimum: 0 }
+            win_rate: { type: number, minimum: 0, maximum: 1 }
+            average_attempts: { type: number, minimum: 1 }
+
+    WordleRoundContext:
+      type: object
+      required: [round_number, k, m, guesses, feedback]
+      properties:
+        round_number: { type: integer, minimum: 0 }
+        k: { type: integer, minimum: 1, description: "Word length" }
+        m: { type: integer, minimum: 1, description: "Max turns/attempts" }
+
+        # Turn-by-turn game state
+        guesses:
+          type: array
+          items: { type: string }
+          description: "Guesses made so far"
+        feedback:
+          type: array
+          items:
+            type: array
+            items: { type: string, enum: [g, y, b] }
+          description: "Feedback for each guess ([g]reen, [y]ellow, [b]lack)"
+
+        # Derived statistics
+        stats:
+          type: object
+          properties:
+            greens: { type: integer, minimum: 0 }
+            yellows: { type: integer, minimum: 0 }
+            grays: { type: integer, minimum: 0 }
+            remaining_attempts: { type: integer, minimum: 0 }
+            candidate_set_size: { type: integer, minimum: 0 }
+
+        # Strategy context
+        constraints: { $ref: './game-entities.yaml#/components/schemas/WordleConstraints' }
+        strategy_state:
+          type: object
+          properties:
+            active_strategies: { type: array, items: { type: string } }
+            confidence_level: { type: number, minimum: 0, maximum: 1 }
+            last_strategy_change: { type: integer, minimum: 0 }
+
+        # Round metadata
+        started_at: { type: number, description: "Round start time (monotonic)" }
+        completed_at: { type: number, description: "Round completion time (monotonic)" }
+        status: { type: string, enum: [active, won, lost, error] }
+        target_word: { type: string, description: "For simulation/testing only" }
+
+    # ---------- RPA Challenge Context Slice ----------
+    RPAChallengeContextSlice:
+      type: object
+      properties:
+        current_form: { type: string, description: "Currently active form ID" }
+        forms:
+          type: array
+          items: { $ref: '#/components/schemas/RPAFormContext' }
+        global_state:
+          type: object
+          properties:
+            discovered_fields: { type: integer, minimum: 0 }
+            completed_fields: { type: integer, minimum: 0 }
+            validation_errors: { type: integer, minimum: 0 }
+            total_forms: { type: integer, minimum: 0 }
+        inference_rules:
+          type: array
+          items: { $ref: '#/components/schemas/RPAInferenceRule' }
+        session_metadata:
+          type: object
+          properties:
+            started_at: { type: number }
+            estimated_completion_time: { type: number }
+            difficulty_score: { type: number, minimum: 0, maximum: 1 }
+
+    RPAFormContext:
+      type: object
+      required: [form_id, title, status]
+      properties:
+        form_id: { type: string }
+        title: { type: string }
+        status: { type: string, enum: [discovered, active, completed, error] }
+
+        # Field discovery and state
+        fields:
+          type: array
+          items: { $ref: '#/components/schemas/RPAFieldContext' }
+        field_order:
+          type: array
+          items: { type: string }
+          description: "Discovered or inferred field completion order"
+
+        # Form-level metadata
+        discovered_at: { type: number }
+        started_at: { type: number }
+        completed_at: { type: number }
+        validation_rules:
+          type: array
+          items: { $ref: './game-entities.yaml#/components/schemas/ValidationRule' }
+
+        # Inference tracking
+        inferred_submit_selector: { type: string }
+        inferred_validation_delay: { type: integer, minimum: 0 }
+        confidence_scores:
+          type: object
+          properties:
+            field_discovery: { type: number, minimum: 0, maximum: 1 }
+            validation_rules: { type: number, minimum: 0, maximum: 1 }
+            completion_order: { type: number, minimum: 0, maximum: 1 }
+
+    RPAFieldContext:
+      type: object
+      required: [field_id, type, status]
+      properties:
+        field_id: { type: string }
+        type: { type: string, enum: [text, email, phone, date, dropdown, checkbox, radio, file] }
+        status: { type: string, enum: [discovered, ready, filled, validated, error] }
+
+        # Field configuration
+        selector: { type: string, description: "CSS selector (inferred or provided)" }
+        label: { type: string }
+        placeholder: { type: string }
+        required: { type: boolean }
+
+        # Field state
+        current_value: { type: string }
+        validation_error: { type: string }
+        attempts: { type: integer, minimum: 0 }
+
+        # Timing and behavior
+        discovered_at: { type: number }
+        filled_at: { type: number }
+        validation_delay_ms: { type: integer, minimum: 0 }
+
+        # Inference metadata
+        selector_confidence: { type: number, minimum: 0, maximum: 1 }
+        type_confidence: { type: number, minimum: 0, maximum: 1 }
+        validation_confidence: { type: number, minimum: 0, maximum: 1 }
+
+    RPAInferenceRule:
+      type: object
+      required: [rule_type, pattern, confidence]
+      properties:
+        rule_type: { type: string, enum: [selector_pattern, validation_pattern, field_order, form_structure] }
+        pattern: { type: string, description: "Regex or CSS pattern" }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        discovered_at: { type: number }
+        success_count: { type: integer, minimum: 0 }
+        failure_count: { type: integer, minimum: 0 }
+        examples:
+          type: array
+          items:
+            type: object
+            properties:
+              input: { type: string }
+              output: { type: string }
+              context: { type: object, additionalProperties: true }
+
+    # ---------- Context Query Operations ----------
+    ContextQuery:
+      type: object
+      properties:
+        runbook_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        family: { type: string, enum: [wordle, rpa_challenge] }
+        address: { $ref: '#/components/schemas/TurnAddress' }
+        address_range:
+          type: object
+          properties:
+            start: { $ref: '#/components/schemas/TurnAddress' }
+            end: { $ref: '#/components/schemas/TurnAddress' }
+        fields:
+          type: array
+          items: { type: string }
+          description: "Specific field paths to return"
+        include_metadata: { type: boolean, default: false }
+        include_inference_log: { type: boolean, default: false }
+
+    ContextQueryResult:
+      type: object
+      required: [query, results, timestamp]
+      properties:
+        query: { $ref: '#/components/schemas/ContextQuery' }
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              address: { $ref: '#/components/schemas/TurnAddress' }
+              data: { type: object, additionalProperties: true }
+              metadata: { type: object, additionalProperties: true }
+        timestamp: { type: number }
+        total_results: { type: integer, minimum: 0 }
+        has_more: { type: boolean }
+
+# ---------- Context Management API Operations ----------
+# Note: These will be included in the runbook-service-api.yaml

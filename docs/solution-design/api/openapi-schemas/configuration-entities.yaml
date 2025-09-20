@@ -1,0 +1,393 @@
+# Configuration and System Management Entities
+# Service configuration, environment settings, feature flags, and deployment configuration
+
+components:
+  schemas:
+
+    # ---------- Service Configuration ----------
+    ServiceConfig:
+      type: object
+      required: [service_name, environment, config_version, settings]
+      properties:
+        service_name: { type: string, enum: [scheduler, runbook_api, browser_runner, control_panel] }
+        environment: { type: string, enum: [development, staging, production, test] }
+        config_version: { type: string, description: "Configuration version for rollback" }
+        created_at: { type: number }
+        updated_at: { type: number }
+        updated_by: { $ref: './user-management-entities.yaml#/components/schemas/User/properties/id' }
+
+        # Service-specific settings
+        settings: { $ref: '#/components/schemas/ServiceSettings' }
+
+        # Configuration metadata
+        metadata:
+          type: object
+          properties:
+            description: { type: string }
+            change_reason: { type: string }
+            rollback_config: { type: string, description: "Previous config version" }
+            validation_status: { type: string, enum: [pending, valid, invalid] }
+            deployment_status: { type: string, enum: [pending, deployed, failed] }
+
+    ServiceSettings:
+      type: object
+      description: "Union type - actual properties depend on service_name"
+      oneOf:
+        - { $ref: '#/components/schemas/SchedulerSettings' }
+        - { $ref: '#/components/schemas/RunbookAPISettings' }
+        - { $ref: '#/components/schemas/BrowserRunnerSettings' }
+        - { $ref: '#/components/schemas/ControlPanelSettings' }
+
+    SchedulerSettings:
+      type: object
+      properties:
+        # Core scheduling
+        default_tick_ms: { type: integer, minimum: 100, maximum: 10000, default: 1000 }
+        tick_tolerance_ms: { type: integer, minimum: 1, maximum: 100, default: 10 }
+        max_concurrent_sessions: { type: integer, minimum: 1, maximum: 1000, default: 10 }
+
+        # Permit management
+        permit_timeout_ms: { type: integer, minimum: 1000, maximum: 300000, default: 30000 }
+        permit_window_default_ms: { type: integer, minimum: 100, maximum: 60000, default: 5000 }
+        permit_cleanup_interval_ms: { type: integer, minimum: 1000, maximum: 3600000, default: 60000 }
+
+        # Lane configuration
+        lanes:
+          type: object
+          additionalProperties:
+            type: object
+            required: [min_gap_ms, timeout_ms]
+            properties:
+              min_gap_ms: { type: integer, minimum: 0, maximum: 60000 }
+              timeout_ms: { type: integer, minimum: 1000, maximum: 600000 }
+
+        # Health monitoring
+        health_check_interval_ms: { type: integer, minimum: 1000, maximum: 60000, default: 5000 }
+        metrics_retention_hours: { type: integer, minimum: 1, maximum: 720, default: 24 }
+
+    RunbookAPISettings:
+      type: object
+      properties:
+        # Context management
+        context_max_size_mb: { type: integer, minimum: 1, maximum: 100, default: 10 }
+        context_retention_hours: { type: integer, minimum: 1, maximum: 8760, default: 168 }
+        context_snapshot_interval: { type: integer, minimum: 1, maximum: 100, default: 10 }
+
+        # Action processing
+        action_timeout_ms: { type: integer, minimum: 1000, maximum: 300000, default: 30000 }
+        max_concurrent_actions: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        action_retry_attempts: { type: integer, minimum: 0, maximum: 10, default: 3 }
+
+        # Runbook limits
+        max_runbook_size_mb: { type: integer, minimum: 1, maximum: 50, default: 5 }
+        max_plays_per_runbook: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+
+        # Event streaming
+        event_buffer_size: { type: integer, minimum: 100, maximum: 10000, default: 1000 }
+        event_retention_hours: { type: integer, minimum: 1, maximum: 168, default: 24 }
+
+    BrowserRunnerSettings:
+      type: object
+      properties:
+        # Browser pool management
+        browser_pool_size: { type: integer, minimum: 1, maximum: 20, default: 3 }
+        browser_type: { type: string, enum: [chromium, firefox, webkit], default: chromium }
+        headless: { type: boolean, default: true }
+
+        # Browser configuration
+        viewport:
+          type: object
+          properties:
+            width: { type: integer, minimum: 800, maximum: 2560, default: 1280 }
+            height: { type: integer, minimum: 600, maximum: 1440, default: 720 }
+
+        browser_args:
+          type: array
+          items: { type: string }
+          default: ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows']
+
+        # Performance settings
+        page_timeout_ms: { type: integer, minimum: 5000, maximum: 120000, default: 30000 }
+        navigation_timeout_ms: { type: integer, minimum: 5000, maximum: 60000, default: 15000 }
+        element_timeout_ms: { type: integer, minimum: 1000, maximum: 30000, default: 5000 }
+
+        # Resource management
+        max_pages_per_browser: { type: integer, minimum: 1, maximum: 10, default: 3 }
+        browser_idle_timeout_ms: { type: integer, minimum: 30000, maximum: 1800000, default: 300000 }
+
+        # Automation behavior
+        human_delays:
+          type: object
+          properties:
+            typing_delay_ms: { type: array, items: { type: integer }, minItems: 2, maxItems: 2, default: [50, 150] }
+            click_delay_ms: { type: array, items: { type: integer }, minItems: 2, maxItems: 2, default: [100, 300] }
+            scroll_delay_ms: { type: array, items: { type: integer }, minItems: 2, maxItems: 2, default: [200, 500] }
+
+        # Evidence collection
+        screenshots:
+          type: object
+          properties:
+            enabled: { type: boolean, default: true }
+            quality: { type: integer, minimum: 50, maximum: 100, default: 90 }
+            full_page: { type: boolean, default: false }
+
+        recordings:
+          type: object
+          properties:
+            enabled: { type: boolean, default: false }
+            format: { type: string, enum: [mp4, webm], default: mp4 }
+            fps: { type: integer, minimum: 5, maximum: 30, default: 15 }
+
+    ControlPanelSettings:
+      type: object
+      properties:
+        # UI configuration
+        session_refresh_interval_ms: { type: integer, minimum: 1000, maximum: 60000, default: 5000 }
+        max_log_entries: { type: integer, minimum: 100, maximum: 10000, default: 1000 }
+
+        # Dashboard settings
+        default_charts:
+          type: array
+          items: { type: string, enum: [sessions, permits, errors, performance] }
+          default: [sessions, permits, errors]
+
+        chart_data_points: { type: integer, minimum: 10, maximum: 1000, default: 100 }
+        auto_refresh: { type: boolean, default: true }
+
+        # User management
+        session_timeout_minutes: { type: integer, minimum: 15, maximum: 480, default: 60 }
+        max_concurrent_users: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+        # API settings
+        api_rate_limit:
+          type: object
+          properties:
+            requests_per_minute: { type: integer, minimum: 60, maximum: 10000, default: 1000 }
+            burst_size: { type: integer, minimum: 10, maximum: 1000, default: 100 }
+
+    # ---------- Environment Configuration ----------
+    EnvironmentConfig:
+      type: object
+      required: [environment, created_at, services]
+      properties:
+        environment: { type: string, enum: [development, staging, production, test] }
+        created_at: { type: number }
+        updated_at: { type: number }
+        updated_by: { $ref: './user-management-entities.yaml#/components/schemas/User/properties/id' }
+
+        # Global environment settings
+        global_settings:
+          type: object
+          properties:
+            debug_mode: { type: boolean, default: false }
+            log_level: { type: string, enum: [debug, info, warning, error, critical], default: info }
+            metrics_enabled: { type: boolean, default: true }
+            tracing_enabled: { type: boolean, default: false }
+
+        # Service configurations for this environment
+        services:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/ServiceConfig' }
+
+        # Environment-specific overrides
+        overrides:
+          type: object
+          properties:
+            database_config: { $ref: '#/components/schemas/DatabaseConfig' }
+            security_config: { $ref: '#/components/schemas/SecurityConfig' }
+            monitoring_config: { $ref: '#/components/schemas/MonitoringConfig' }
+
+    DatabaseConfig:
+      type: object
+      properties:
+        # Connection settings
+        host: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        database_name: { type: string }
+
+        # Connection pool
+        max_connections: { type: integer, minimum: 1, maximum: 100, default: 10 }
+        connection_timeout_ms: { type: integer, minimum: 1000, maximum: 60000, default: 5000 }
+        idle_timeout_ms: { type: integer, minimum: 10000, maximum: 3600000, default: 300000 }
+
+        # Performance
+        query_timeout_ms: { type: integer, minimum: 1000, maximum: 300000, default: 30000 }
+        enable_query_logging: { type: boolean, default: false }
+        slow_query_threshold_ms: { type: integer, minimum: 100, maximum: 60000, default: 1000 }
+
+    SecurityConfig:
+      type: object
+      properties:
+        # Authentication
+        jwt_secret_rotation_days: { type: integer, minimum: 1, maximum: 365, default: 30 }
+        session_duration_minutes: { type: integer, minimum: 15, maximum: 480, default: 60 }
+        password_min_length: { type: integer, minimum: 8, maximum: 128, default: 8 }
+
+        # Rate limiting
+        global_rate_limit:
+          type: object
+          properties:
+            requests_per_minute: { type: integer, minimum: 60, maximum: 100000, default: 1000 }
+            burst_size: { type: integer, minimum: 10, maximum: 10000, default: 100 }
+
+        # API security
+        require_https: { type: boolean, default: true }
+        cors_origins: { type: array, items: { type: string } }
+        api_key_required: { type: boolean, default: true }
+
+    MonitoringConfig:
+      type: object
+      properties:
+        # Metrics collection
+        metrics_interval_ms: { type: integer, minimum: 1000, maximum: 60000, default: 15000 }
+        health_check_interval_ms: { type: integer, minimum: 1000, maximum: 60000, default: 5000 }
+
+        # Log aggregation
+        log_retention_days: { type: integer, minimum: 1, maximum: 365, default: 30 }
+        log_level: { type: string, enum: [debug, info, warning, error, critical], default: info }
+
+        # Alerting
+        alert_thresholds:
+          type: object
+          properties:
+            error_rate: { type: number, minimum: 0, maximum: 1, default: 0.05 }
+            response_time_ms: { type: integer, minimum: 100, maximum: 60000, default: 5000 }
+            cpu_usage: { type: number, minimum: 0, maximum: 1, default: 0.8 }
+            memory_usage: { type: number, minimum: 0, maximum: 1, default: 0.9 }
+
+    # ---------- Feature Flags ----------
+    FeatureFlag:
+      type: object
+      required: [flag_name, enabled, created_at]
+      properties:
+        flag_name: { type: string, pattern: '^[a-z0-9_]+$' }
+        display_name: { type: string }
+        description: { type: string }
+        enabled: { type: boolean }
+
+        # Targeting
+        environment: { type: string, enum: [development, staging, production, test] }
+        user_targeting:
+          type: object
+          properties:
+            enabled_users: { type: array, items: { type: string } }
+            enabled_roles: { type: array, items: { type: string } }
+            percentage_rollout: { type: integer, minimum: 0, maximum: 100 }
+
+        # Lifecycle
+        created_at: { type: number }
+        updated_at: { type: number }
+        created_by: { $ref: './user-management-entities.yaml#/components/schemas/User/properties/id' }
+
+        # Configuration
+        config_schema: { type: object, additionalProperties: true }
+        config_values: { type: object, additionalProperties: true }
+
+        # Monitoring
+        usage_stats:
+          type: object
+          properties:
+            evaluation_count: { type: integer, minimum: 0 }
+            last_evaluated: { type: number }
+            enabled_evaluations: { type: integer, minimum: 0 }
+            disabled_evaluations: { type: integer, minimum: 0 }
+
+    # ---------- Deployment Configuration ----------
+    DeploymentConfig:
+      type: object
+      required: [deployment_id, environment, version, services]
+      properties:
+        deployment_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        environment: { type: string, enum: [development, staging, production, test] }
+        version: { type: string, description: "Deployment version/tag" }
+
+        # Deployment metadata
+        created_at: { type: number }
+        deployed_at: { type: number }
+        deployed_by: { $ref: './user-management-entities.yaml#/components/schemas/User/properties/id' }
+        status: { type: string, enum: [pending, deploying, deployed, failed, rolling_back] }
+
+        # Service definitions
+        services:
+          type: array
+          items: { $ref: '#/components/schemas/ServiceDeployment' }
+
+        # Deployment strategy
+        strategy:
+          type: object
+          properties:
+            type: { type: string, enum: [rolling, blue_green, canary], default: rolling }
+            max_unavailable: { type: integer, minimum: 0, maximum: 10, default: 1 }
+            health_check_grace_period_ms: { type: integer, minimum: 5000, maximum: 300000, default: 30000 }
+            rollback_on_failure: { type: boolean, default: true }
+
+    ServiceDeployment:
+      type: object
+      required: [service_name, image, replicas]
+      properties:
+        service_name: { type: string, enum: [scheduler, runbook_api, browser_runner, control_panel] }
+        image: { type: string, description: "Container image reference" }
+        image_tag: { type: string }
+        replicas: { type: integer, minimum: 1, maximum: 10 }
+
+        # Resource allocation
+        resources:
+          type: object
+          properties:
+            cpu_limit: { type: string, pattern: '^[0-9]+m$' }
+            memory_limit: { type: string, pattern: '^[0-9]+Mi$' }
+            cpu_request: { type: string, pattern: '^[0-9]+m$' }
+            memory_request: { type: string, pattern: '^[0-9]+Mi$' }
+
+        # Service configuration
+        config_version: { type: string }
+        environment_variables:
+          type: object
+          additionalProperties: { type: string }
+
+        # Health checks
+        health_check:
+          type: object
+          properties:
+            path: { type: string, default: /health }
+            port: { type: integer, minimum: 1, maximum: 65535 }
+            initial_delay_seconds: { type: integer, minimum: 0, maximum: 300, default: 30 }
+            period_seconds: { type: integer, minimum: 1, maximum: 300, default: 10 }
+
+    # ---------- Configuration Management Operations ----------
+    ConfigurationChangeRequest:
+      type: object
+      required: [service_name, environment, changes, change_reason]
+      properties:
+        service_name: { type: string, enum: [scheduler, runbook_api, browser_runner, control_panel] }
+        environment: { type: string, enum: [development, staging, production, test] }
+        changes:
+          type: object
+          additionalProperties: true
+          description: "Configuration changes to apply"
+        change_reason: { type: string }
+        apply_immediately: { type: boolean, default: false }
+        requested_by: { $ref: './user-management-entities.yaml#/components/schemas/User/properties/id' }
+
+    ConfigurationValidationResult:
+      type: object
+      required: [valid, validation_time]
+      properties:
+        valid: { type: boolean }
+        validation_time: { type: number }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field_path: { type: string }
+              error_message: { type: string }
+              error_code: { type: string }
+        warnings:
+          type: array
+          items:
+            type: object
+            properties:
+              field_path: { type: string }
+              warning_message: { type: string }
+              severity: { type: string, enum: [low, medium, high] }

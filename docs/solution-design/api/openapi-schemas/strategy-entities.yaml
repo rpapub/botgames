@@ -1,0 +1,96 @@
+# Strategy System Entities
+# Multi-strategy execution, persona configuration, and candidate selection
+
+components:
+  schemas:
+
+    # ---------- Strategies / Actor ----------
+    StrategyOut:
+      type: object
+      required: [strategy, candidates]
+      properties:
+        strategy: { type: string }   # e.g., entropy, distance, filter
+        candidates:
+          type: array
+          items: { $ref: '#/components/schemas/Candidate' }
+
+    Candidate:
+      type: object
+      required: [word, metrics]
+      properties:
+        word: { type: string }
+        metrics: { $ref: '#/components/schemas/Metrics' }
+        sources:
+          type: array
+          items: { type: string }
+
+    Metrics:
+      type: object
+      required: [conf, lev_last]
+      properties:
+        conf:      { type: number, minimum: 0, maximum: 1 }
+        lev_last:  { type: number, minimum: 0, maximum: 1 }
+        lev_hist:  { type: number, minimum: 0, maximum: 1 }
+        entropy:   { type: number, minimum: 0, maximum: 1 }
+        pattern:   { type: number, minimum: 0, maximum: 1 }
+        freq_rank: { type: number, minimum: 0, maximum: 1 }
+        novelty:   { type: number, minimum: 0, maximum: 1 }
+        risk:      { type: number, minimum: 0, maximum: 1 }
+
+    Persona:
+      type: object
+      required: [id, mode, seed, weights, policy, style, boldness, likability]
+      properties:
+        id: { type: string }
+        mode: { type: string, enum: [human, machine] }
+        seed: { type: integer }
+        weights: { type: object, additionalProperties: { type: number } }
+        policy:
+          type: object
+          properties:
+            type: { type: string, enum: [argmax, softmax, epsilon_greedy] }
+            temperature: { type: number, minimum: 0 }
+            epsilon: { type: number, minimum: 0, maximum: 1 }
+        style:
+          type: object
+          properties:
+            typing_wpm: { type: integer, minimum: 0 }
+            typing_jitter_ms: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }
+            enter_delay_ms:   { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }
+            backspace_prob:   { type: number, minimum: 0, maximum: 1 }
+            pause_before_consider_ms: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }
+            mistype_prob:     { type: number, minimum: 0, maximum: 1 }
+            rare_word_avoid:  { type: number, minimum: 0, maximum: 1 }
+            obscure_cutoff:   { type: number, minimum: 0, maximum: 1 }
+        boldness:  { type: number, minimum: 0, maximum: 1 }
+        likability:{ type: number, minimum: 0, maximum: 1 }
+
+    StrategyPlan:
+      type: object
+      required: [default]
+      properties:
+        default:  { type: array, items: { type: string } }
+        overrides:
+          type: array
+          items:
+            type: object
+            required: [when, use]
+            properties:
+              when: { type: object, additionalProperties: { type: string } } # small DSL
+              use:  { type: array, items: { type: string } }
+
+    PhasePlan:
+      type: object
+      additionalProperties:
+        type: object
+        required: [enter_if, strategies]
+        properties:
+          enter_if: { type: string }  # DSL expr
+          strategies: { type: array, items: { type: string } }
+          persona_overrides: { type: object, additionalProperties: true }
+          bomb:
+            type: object
+            properties:
+              enable: { type: boolean }
+              style:  { type: string, enum: [entropy, zebra, random] }
+              prob:   { type: number, minimum: 0, maximum: 1 }

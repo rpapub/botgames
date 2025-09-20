@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//d/github.com/cprima/c2f2b26309b9bec889d7d1f0435a5ba8/**)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

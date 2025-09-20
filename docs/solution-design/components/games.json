@@ -1,0 +1,57 @@
+ [
+{
+"id": "GAM-1",
+"description": "Runbooks are mixed-game: a runbook contains ordered plays; each play declares a family and variant. Initial families: "wordle" and "rpa\_challenge". (Earlier drafts mentioned "trivia" but were later corrected to "rpa\_challenge"). ",
+"priority": "High"
+},
+{
+"id": "GAM-2",
+"description": "Play schema (per runbook): { family, variant, repeat/rounds, url, vars, timing {window\_ms, aux\_budget\_ms}, aux \[...] }. This structure is required to configure each game instance within a run. "
+},
+{
+"id": "GAM-3",
+"description": "Runner dispatches by family: wordle → wordle\_handler; rpa\_challenge → rpa\_handler. Family handlers return family-specific outputs and summaries. "
+},
+{
+"id": "GAM-4",
+"description": "Strategies are family-scoped and pure (no I/O). Wordle exposes next\_guess(state, vars) → str; RPA Challenge exposes next\_actions(state, vars) → list\[dict]. ",
+"priority": "High"
+},
+{
+"id": "GAM-5",
+"description": "Wordle rounds and dynamics: A play has R rounds; each round r has dynamic max turns m (from DOM grid rows) and dynamic word length k (from tile count). Turn key includes (play, round, turn). "
+},
+{
+"id": "GAM-6",
+"description": "Wordle round init: detect m via selectors.row and k via selectors.tile; emit RoundStart {m,k}; state carries guesses\[], feedback\[], word\_len=k, max\_turns=m. "
+},
+{
+"id": "GAM-7",
+"description": "Wordle turn loop: next\_guess must return length k; feedback parsed via class\_to\_symbol mapping; win if feedback == "🟩"\*k; end round on win or when guesses reach m. "
+},
+{
+"id": "GAM-8",
+"description": "Wordle round boundary: detect via vars.detect\_round\_boundary ("dom-reset" or "button-new-round:<selector>"); if no boundary detected and page unchanged, stop after one round. "
+},
+{
+"id": "GAM-9",
+"description": "Variant provisioning (Wordle): on first turn of first round for a variant, load its word list once; expose as run\_vars\["wordlist"]; cache per (session, variant\_id). ",
+"priority": "High"
+},
+{
+"id": "GAM-10",
+"description": "Actor and strategy plan: play may specify actor (e.g., baseactor) and a strategy\_plan with default list and conditional overrides using a minimal predicate DSL (turn==N, remaining<=N, greens>=N, yellows>=N, word\_len==K, hard\_mode==true). Actor chooses first valid strategy output per turn. "
+},
+{
+"id": "GAM-11",
+"description": "Per-variant selectors and maps: plays define family/variant-specific vars (selectors, class\_to\_symbol, fields); these govern DOM access and feedback mapping. "
+},
+{
+"id": "GAM-12",
+"description": "Wordle variant example: "botdle" supplies its own url, selectors (input, row\_tiles), and class\_to\_symbol; other variants like "drittmeinung" may reuse family strategy with variant-specific selectors/mapping. "
+},
+{
+"id": "GAM-13",
+"description": "Acceptance (mixed-family): execution must honor (play, turn\[/round]) ordering across different families; family switching is supported within a runbook. "
+}
+]

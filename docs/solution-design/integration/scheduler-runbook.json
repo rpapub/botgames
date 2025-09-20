@@ -1,0 +1,67 @@
+[
+{
+"id": "SCH-RB-1",
+"description": "Runbook = ordered plays; Scheduler must issue permits keyed by (play\_index, turn\_index) so ordering across mixed families is honored. ",
+"priority": "High"
+},
+{
+"id": "SCH-RB-2",
+"description": "Turn addressing is explicit: include (play\_index, turn\_index) in Scheduler↔Runbook-API↔Runner payloads. ",
+"priority": "High"
+},
+{
+"id": "SCH-RB-3",
+"description": "Scheduler owns per-play timing overrides; each main permit carries window\_ms and aux\_budget\_ms for that play. ",
+"priority": "High"
+},
+{
+"id": "SCH-RB-4",
+"description": "Scheduler contract: POST /v1/permits/request with {session, runbook, play, turn, lane, window\_ms, aux\_budget\_ms, min\_gap\_ms} → returns {permit, due\_ts, deadline\_ts}. ",
+"priority": "High"
+},
+{
+"id": "SCH-RB-5",
+"description": "Runbook-API long-polls the next step: GET /v1/runbooks/{R}/next → 200 {permit, play, turn, window\_ms, aux\_budget\_ms, payload{family,variant,url,vars,aux…}} or 204 when done. (Scheduler readiness gates this). ",
+"priority": "High"
+},
+{
+"id": "SCH-RB-6",
+"description": "Scheduler enforces timing: due\_ts aligns to global tick; deadline\_ts = due\_ts + window\_ms; no runner work allowed past deadline. ",
+"priority": "High"
+},
+{
+"id": "SCH-RB-7",
+"description": "On main completion for a turn, Runbook-API requests an aux permit for the same (play, turn); Scheduler grants it per aux lane timing; no backfill if missed. ",
+"priority": "High"
+},
+{
+"id": "SCH-RB-8",
+"description": "Session controls: Scheduler exposes POST /v1/sessions/{S}/pause|/resume|/complete and GET /v1/sessions/{S}; when paused, withhold new permits; on resume, recompute due/queue; on cancel, void pending. ",
+"priority": "High"
+},
+{
+"id": "SCH-RB-9",
+"description": "Lane policies for runbooks: release main before aux for the same turn; optional aux coalescing (keep last) and per-lane backoff on error. ",
+"priority": "Medium"
+},
+{
+"id": "SCH-RB-10",
+"description": "Security for Scheduler–runbook operations: all mutating endpoints require X-Token; /permits/complete is idempotent (Idempotency-Key: permit). ",
+"priority": "High"
+},
+{
+"id": "SCH-RB-11",
+"description": "Acceptance constraints impacting runbooks: AC1 due\_ts aligns to tick (±10ms); AC4 enforce min\_gap\_ms between main releases in same session; AC5 pause/resume effect within ≤1 tick. ",
+"priority": "High"
+},
+{
+"id": "SCH-RB-12",
+"description": "Mixed-family sequences: Scheduler must preserve (play, turn) order across different families when issuing permits via Runbook-API. ",
+"priority": "High"
+},
+{
+"id": "SCH-RB-13",
+"description": "Earlier minimal sketch (pre-lane, pre-play/turn fields) is superseded by lane-aware, play/turn-addressed model; keep later model as authoritative. ",
+"priority": "Info"
+}
+]

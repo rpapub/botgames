@@ -1,0 +1,110 @@
+[
+{
+"id": "SCH-1",
+"description": "Scheduler is session-aware and lane-aware; owns global tick and per-session state (paused|running|completed|canceled) and issues lane-specific permits.",
+"priority": "High"
+},
+{
+"id": "SCH-1.src",
+"description": "“Make the Scheduler session-aware and lane-aware; it owns tick, state (paused/running/completed), and lane permits.” "
+},
+{
+"id": "SCH-2",
+"description": "Session model: tick\_ms (global cadence); lanes { main:{min\_gap\_ms, timeout\_ms}, aux:{min\_gap\_ms, timeout\_ms} }; last\_release per lane.",
+"priority": "High"
+},
+{
+"id": "SCH-2.src",
+"description": "Session = { state, tick\_ms, lanes:{main,aux}, last\_release:{main,aux} } (in-mem sketch). "
+},
+{
+"id": "SCH-3",
+"description": "Permit model: { id, session, lane (main|aux), runbook, turn, due\_ts, deadline\_ts, payload }.",
+"priority": "High"
+},
+{
+"id": "SCH-3.src",
+"description": "Permit = { "id":"P", "session":"S", "lane":"main|aux", "runbook":"R", "turn"\:N, "due\_ts"\:float, "deadline\_ts"\:float, "payload":{...} }. "
+},
+{
+"id": "SCH-4",
+"description": "Endpoints (core): POST /v1/permits/request → {permit, due\_ts, deadline\_ts}; POST /v1/permits/complete {permit,status}; session control: POST /v1/sessions/{S}/pause|resume|complete; GET /v1/sessions/{S}.",
+"priority": "High"
+},
+{
+"id": "SCH-4.src",
+"description": "Contracts listed for Runbook-API ↔ Scheduler and Controlpanel ↔ Scheduler. "
+},
+{
+"id": "SCH-5",
+"description": "Timing rules: next\_tick = ceil(now/tick)\*tick; lane gate due = max(next\_tick, last\_release\[lane] + min\_gap\_ms); deadline = due + timeout\_ms (per lane). On complete: last\_release\[lane]=now. On pause: withhold permits. On resume: recompute due/queue. On timeout: auto-mark timeout and proceed per policy.",
+"priority": "High"
+},
+{
+"id": "SCH-5.src",
+"description": "“Timing rules (lanes)… Global tick gate… Lane gate… Deadline… On complete… On pause… On timeout…” "
+},
+{
+"id": "SCH-6",
+"description": "Permit selection: compute\_due(sess,lane,min\_gap\_ms?); grant() enqueues by due\_ts (min-heap); pop\_ready() releases when due ≤ now.",
+"priority": "High"
+},
+{
+"id": "SCH-6.src",
+"description": "compute\_due / grant / pop\_ready pseudo-code provided. "
+},
+{
+"id": "SCH-7",
+"description": "Scheduler enforces per-turn window and aux budget via values included in main permits; runner must not execute after deadline\_ts; aux inline must be within aux\_budget\_ms or dropped (no backfill).",
+"priority": "High"
+},
+{
+"id": "SCH-7.src",
+"description": "Permit to runner includes window\_ms and aux\_budget\_ms; inline aux discard rule. "
+},
+{
+"id": "SCH-8",
+"description": "Runbook-API brokers: runner long-polls /v1/runbooks/{R}/next; Scheduler readiness controls when a permit can be served (runner does not talk to Scheduler directly).",
+"priority": "Medium"
+},
+{
+"id": "SCH-8.src",
+"description": "“runner ↔ runbook-api … runbook-api internally asks scheduler; runner never talks to scheduler.” "
+},
+{
+"id": "SCH-9",
+"description": "Acceptance constraints the Scheduler must satisfy: due\_ts aligns to tick\_ms (±10ms); pause/resume latency ≤ 1 tick; respect min\_gap\_ms between main releases; no permits when session paused; pending void when canceled.",
+"priority": "High"
+},
+{
+"id": "SCH-9.src",
+"description": "AC1 (tick align), AC4 (min\_gap), AC5 (pause/resume); pause/cancel rules. "
+},
+{
+"id": "SCH-10",
+"description": "Security: all mutating Scheduler endpoints require X-Token; idempotency on /v1/permits/complete using Idempotency-Key = permit.",
+"priority": "High"
+},
+{
+"id": "SCH-10.src",
+"description": "Security and idempotency notes (apply to Scheduler contracts). "
+},
+{
+"id": "SCH-11",
+"description": "Earlier stub (pre-lanes) — superseded: minimal Scheduler sketch with sessionrun\_id, tick\_ms, min\_delay\_ms; /v1/permits/request enqueues by due (global tick + per-session pause); /v1/permits/ready lists ready permits.",
+"priority": "Info"
+},
+{
+"id": "SCH-11.src",
+"description": "Initial sketch before lane model; retained for history (later lane-aware model prevails). "
+},
+{
+"id": "SCH-12",
+"description": "Mixed-game runbooks: Scheduler includes (play,turn) addressing in requests and responses; supports per-play timing overrides (window\_ms, aux\_budget\_ms).",
+"priority": "High"
+},
+{
+"id": "SCH-12.src",
+"description": "Contracts include play/turn and per-play timing override fields. "
+}
+]

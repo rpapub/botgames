@@ -1,0 +1,544 @@
+# Browser Automation and Management Entities
+# Browser instances, page contexts, DOM interaction, and performance monitoring
+
+components:
+  schemas:
+
+    # ---------- Browser Instance Management ----------
+    BrowserInstance:
+      type: object
+      required: [instance_id, browser_type, status, created_at]
+      properties:
+        instance_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        browser_type: { type: string, enum: [chromium, firefox, webkit] }
+        status: { type: string, enum: [starting, ready, busy, idle, closing, crashed, failed] }
+
+        # Lifecycle management
+        created_at: { type: number, description: "Browser startup time (monotonic)" }
+        last_used_at: { type: number, description: "Last activity time (monotonic)" }
+        idle_timeout_ms: { type: integer, minimum: 30000, maximum: 1800000 }
+
+        # Browser configuration
+        config: { $ref: '#/components/schemas/BrowserConfig' }
+
+        # Resource usage
+        resource_usage: { $ref: '#/components/schemas/BrowserResourceUsage' }
+
+        # Active contexts
+        contexts:
+          type: array
+          items: { $ref: '#/components/schemas/BrowserContext' }
+        max_contexts: { type: integer, minimum: 1, maximum: 10, default: 3 }
+
+        # Health status
+        health_status: { $ref: '#/components/schemas/BrowserHealth' }
+        crash_count: { type: integer, minimum: 0, default: 0 }
+        last_crash_at: { type: number }
+
+    BrowserConfig:
+      type: object
+      properties:
+        # Browser settings
+        headless: { type: boolean, default: true }
+        browser_args:
+          type: array
+          items: { type: string }
+          default: ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows']
+
+        # Viewport configuration
+        viewport:
+          type: object
+          properties:
+            width: { type: integer, minimum: 800, maximum: 2560, default: 1280 }
+            height: { type: integer, minimum: 600, maximum: 1440, default: 720 }
+            device_scale_factor: { type: number, minimum: 0.5, maximum: 3, default: 1 }
+
+        # User agent and locale
+        user_agent: { type: string }
+        locale: { type: string, default: "en-US" }
+        timezone: { type: string, default: "UTC" }
+
+        # Security and permissions
+        permissions:
+          type: array
+          items: { type: string, enum: [geolocation, notifications, camera, microphone] }
+        ignore_https_errors: { type: boolean, default: false }
+
+        # Download configuration
+        downloads:
+          type: object
+          properties:
+            enabled: { type: boolean, default: false }
+            path: { type: string }
+            auto_accept: { type: boolean, default: false }
+
+    BrowserContext:
+      type: object
+      required: [context_id, browser_instance_id, status, created_at]
+      properties:
+        context_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        browser_instance_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        status: { type: string, enum: [active, idle, closing, closed] }
+
+        # Lifecycle
+        created_at: { type: number }
+        last_activity_at: { type: number }
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        runbook_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+
+        # Pages in this context
+        pages:
+          type: array
+          items: { $ref: '#/components/schemas/PageContext' }
+        max_pages: { type: integer, minimum: 1, maximum: 10, default: 3 }
+
+        # Context settings
+        storage_state:
+          type: object
+          properties:
+            cookies: { type: array, items: { $ref: '#/components/schemas/BrowserCookie' } }
+            local_storage: { type: object, additionalProperties: { type: string } }
+            session_storage: { type: object, additionalProperties: { type: string } }
+
+        # Isolation settings
+        isolated: { type: boolean, default: true }
+        proxy_config: { $ref: '#/components/schemas/ProxyConfig' }
+
+    PageContext:
+      type: object
+      required: [page_id, context_id, url, status]
+      properties:
+        page_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        context_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        url: { type: string, format: uri }
+        title: { type: string }
+        status: { type: string, enum: [loading, ready, error, closed] }
+
+        # Navigation state
+        navigation: { $ref: '#/components/schemas/NavigationState' }
+
+        # Page lifecycle
+        created_at: { type: number }
+        loaded_at: { type: number }
+        last_interaction_at: { type: number }
+
+        # Game context association
+        family: { type: string, enum: [wordle, rpa_challenge] }
+        variant: { type: string }
+        play: { type: integer, minimum: 0 }
+        round: { type: integer, minimum: 0 }
+        turn: { type: integer, minimum: 0 }
+
+        # Page state
+        viewport_size:
+          type: object
+          properties:
+            width: { type: integer }
+            height: { type: integer }
+
+        # Performance metrics
+        performance: { $ref: '#/components/schemas/PagePerformance' }
+
+        # DOM state
+        dom_state: { $ref: '#/components/schemas/DOMState' }
+
+    NavigationState:
+      type: object
+      properties:
+        current_url: { type: string, format: uri }
+        previous_url: { type: string, format: uri }
+        navigation_history:
+          type: array
+          items:
+            type: object
+            properties:
+              url: { type: string, format: uri }
+              timestamp: { type: number }
+              navigation_type: { type: string, enum: [initial, link, form, reload, back, forward] }
+
+        # Navigation timing
+        load_state: { type: string, enum: [load, domcontentloaded, networkidle] }
+        load_start_time: { type: number }
+        load_end_time: { type: number }
+        ready_state: { type: string, enum: [loading, interactive, complete] }
+
+    # ---------- DOM Interaction ----------
+    ElementSelector:
+      type: object
+      required: [selector_type, value]
+      properties:
+        selector_type: { type: string, enum: [css, xpath, text, label, placeholder, role, test_id] }
+        value: { type: string }
+        description: { type: string }
+
+        # Selector configuration
+        timeout_ms: { type: integer, minimum: 1000, maximum: 30000, default: 5000 }
+        wait_for: { type: string, enum: [visible, hidden, attached, detached], default: visible }
+        strict: { type: boolean, default: false }
+
+        # Fallback selectors
+        fallback_selectors:
+          type: array
+          items: { $ref: '#/components/schemas/ElementSelector' }
+
+        # Validation
+        expected_count: { type: integer, minimum: 0 }
+        validation_attributes:
+          type: array
+          items:
+            type: object
+            properties:
+              attribute: { type: string }
+              expected_value: { type: string }
+              validation_type: { type: string, enum: [equals, contains, regex, exists] }
+
+    DOMElement:
+      type: object
+      required: [element_id, tag_name, selector]
+      properties:
+        element_id: { type: string, description: "Internal element identifier" }
+        tag_name: { type: string }
+        selector: { $ref: '#/components/schemas/ElementSelector' }
+
+        # Element properties
+        attributes:
+          type: object
+          additionalProperties: { type: string }
+        text_content: { type: string }
+        inner_html: { type: string }
+        value: { type: string }
+
+        # Element state
+        is_visible: { type: boolean }
+        is_enabled: { type: boolean }
+        is_focused: { type: boolean }
+        is_checked: { type: boolean }
+
+        # Positioning
+        bounding_box:
+          type: object
+          properties:
+            x: { type: number }
+            y: { type: number }
+            width: { type: number }
+            height: { type: number }
+
+        # Discovery metadata
+        discovered_at: { type: number }
+        last_interaction_at: { type: number }
+        interaction_count: { type: integer, minimum: 0, default: 0 }
+
+    DOMState:
+      type: object
+      properties:
+        # Page structure
+        title: { type: string }
+        url: { type: string, format: uri }
+        ready_state: { type: string, enum: [loading, interactive, complete] }
+
+        # Discovered elements
+        elements:
+          type: array
+          items: { $ref: '#/components/schemas/DOMElement' }
+
+        # Form analysis
+        forms:
+          type: array
+          items: { $ref: '#/components/schemas/FormAnalysis' }
+
+        # Page analysis
+        analysis: { $ref: '#/components/schemas/PageAnalysis' }
+
+        # State capture
+        captured_at: { type: number }
+        state_hash: { type: string, description: "Hash of DOM state for change detection" }
+
+    FormAnalysis:
+      type: object
+      required: [form_id, action, method]
+      properties:
+        form_id: { type: string }
+        action: { type: string }
+        method: { type: string, enum: [GET, POST] }
+
+        # Form fields
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              type: { type: string }
+              selector: { $ref: '#/components/schemas/ElementSelector' }
+              required: { type: boolean }
+              validation_pattern: { type: string }
+
+        # Form behavior
+        submit_selector: { $ref: '#/components/schemas/ElementSelector' }
+        validation_timing: { type: string, enum: [immediate, on_blur, on_submit] }
+
+        # Analysis metadata
+        confidence_score: { type: number, minimum: 0, maximum: 1 }
+        discovered_at: { type: number }
+
+    PageAnalysis:
+      type: object
+      properties:
+        # Game family detection
+        detected_family: { type: string, enum: [wordle, rpa_challenge, unknown] }
+        family_confidence: { type: number, minimum: 0, maximum: 1 }
+        variant_hints: { type: array, items: { type: string } }
+
+        # Page characteristics
+        interactive_elements_count: { type: integer, minimum: 0 }
+        form_count: { type: integer, minimum: 0 }
+        input_field_count: { type: integer, minimum: 0 }
+
+        # Content analysis
+        text_patterns:
+          type: array
+          items:
+            type: object
+            properties:
+              pattern: { type: string }
+              matches: { type: integer, minimum: 0 }
+              confidence: { type: number, minimum: 0, maximum: 1 }
+
+        # Analysis timestamp
+        analyzed_at: { type: number }
+        analysis_duration_ms: { type: integer, minimum: 0 }
+
+    # ---------- Browser Actions ----------
+    BrowserAction:
+      type: object
+      required: [action_type, target, timestamp]
+      properties:
+        action_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        action_type: { type: string, enum: [click, type, key_press, scroll, hover, wait, navigate, screenshot] }
+        target: { $ref: '#/components/schemas/ElementSelector' }
+        timestamp: { type: number }
+
+        # Human simulation integration
+        human_simulation: { $ref: './human-simulation-entities.yaml#/components/schemas/TypingSequence' }
+        persona_id: { $ref: './actor-persona-entities.yaml#/components/schemas/Persona/properties/id' }
+
+        # Action parameters
+        parameters:
+          type: object
+          additionalProperties: true
+          description: "Action-specific parameters"
+
+        # Execution context
+        page_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        turn_address: { $ref: './context-management.yaml#/components/schemas/TurnAddress' }
+
+        # Human simulation
+        human_simulation: { $ref: '#/components/schemas/HumanSimulationConfig' }
+
+        # Execution result
+        execution_result: { $ref: '#/components/schemas/ActionExecutionResult' }
+
+    HumanSimulationConfig:
+      type: object
+      properties:
+        # Timing variations
+        pre_action_delay_ms: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }
+        post_action_delay_ms: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }
+
+        # Typing behavior
+        typing_speed_wpm: { type: integer, minimum: 20, maximum: 120 }
+        typing_jitter_ms: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }
+        backspace_probability: { type: number, minimum: 0, maximum: 0.1 }
+        mistype_probability: { type: number, minimum: 0, maximum: 0.05 }
+
+        # Mouse behavior
+        mouse_movement_curve: { type: string, enum: [linear, bezier, human] }
+        click_offset_variance: { type: integer, minimum: 0, maximum: 10 }
+        double_click_interval_ms: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }
+
+        # Scroll behavior
+        scroll_smoothness: { type: number, minimum: 0, maximum: 1 }
+        scroll_pause_probability: { type: number, minimum: 0, maximum: 0.3 }
+
+    ActionExecutionResult:
+      type: object
+      required: [success, execution_time_ms, timestamp]
+      properties:
+        success: { type: boolean }
+        execution_time_ms: { type: integer, minimum: 0 }
+        timestamp: { type: number }
+
+        # Result details
+        result_data: { type: object, additionalProperties: true }
+        error_details: { $ref: './event-entities.yaml#/components/schemas/ErrorDetails' }
+
+        # State changes
+        dom_changes:
+          type: array
+          items:
+            type: object
+            properties:
+              change_type: { type: string, enum: [element_added, element_removed, attribute_changed, text_changed] }
+              element_selector: { $ref: '#/components/schemas/ElementSelector' }
+              old_value: { type: string }
+              new_value: { type: string }
+
+        # Performance impact
+        performance_impact: { $ref: '#/components/schemas/ActionPerformanceImpact' }
+
+    ActionPerformanceImpact:
+      type: object
+      properties:
+        # Resource usage changes
+        cpu_delta: { type: number }
+        memory_delta_mb: { type: number }
+        network_requests: { type: integer, minimum: 0 }
+
+        # Page performance changes
+        page_load_time_delta_ms: { type: integer }
+        dom_size_delta: { type: integer }
+        script_execution_time_ms: { type: integer, minimum: 0 }
+
+    # ---------- Performance Monitoring ----------
+    BrowserResourceUsage:
+      type: object
+      required: [timestamp, cpu_usage, memory_usage_mb]
+      properties:
+        timestamp: { type: number }
+        cpu_usage: { type: number, minimum: 0, maximum: 100 }
+        memory_usage_mb: { type: number, minimum: 0 }
+        heap_size_mb: { type: number, minimum: 0 }
+        heap_used_mb: { type: number, minimum: 0 }
+
+        # Process information
+        process_count: { type: integer, minimum: 1 }
+        tab_count: { type: integer, minimum: 0 }
+        extension_count: { type: integer, minimum: 0 }
+
+        # Network usage
+        network_usage:
+          type: object
+          properties:
+            requests_per_minute: { type: integer, minimum: 0 }
+            bytes_sent_kb: { type: number, minimum: 0 }
+            bytes_received_kb: { type: number, minimum: 0 }
+
+    PagePerformance:
+      type: object
+      properties:
+        # Loading metrics
+        navigation_timing:
+          type: object
+          properties:
+            dns_lookup_ms: { type: integer, minimum: 0 }
+            connect_time_ms: { type: integer, minimum: 0 }
+            request_time_ms: { type: integer, minimum: 0 }
+            response_time_ms: { type: integer, minimum: 0 }
+            dom_ready_time_ms: { type: integer, minimum: 0 }
+            load_complete_time_ms: { type: integer, minimum: 0 }
+
+        # Resource metrics
+        resource_count:
+          type: object
+          properties:
+            total_resources: { type: integer, minimum: 0 }
+            failed_resources: { type: integer, minimum: 0 }
+            cached_resources: { type: integer, minimum: 0 }
+
+        # Size metrics
+        transfer_size:
+          type: object
+          properties:
+            total_size_kb: { type: number, minimum: 0 }
+            compressed_size_kb: { type: number, minimum: 0 }
+            uncompressed_size_kb: { type: number, minimum: 0 }
+
+        # Performance scores
+        performance_scores:
+          type: object
+          properties:
+            first_contentful_paint_ms: { type: integer, minimum: 0 }
+            largest_contentful_paint_ms: { type: integer, minimum: 0 }
+            cumulative_layout_shift: { type: number, minimum: 0 }
+            first_input_delay_ms: { type: integer, minimum: 0 }
+
+        # Measurement timestamp
+        measured_at: { type: number }
+
+    BrowserHealth:
+      type: object
+      required: [status, last_check, response_time_ms]
+      properties:
+        status: { type: string, enum: [healthy, degraded, unhealthy, crashed] }
+        last_check: { type: number }
+        response_time_ms: { type: integer, minimum: 0 }
+
+        # Health indicators
+        responsive: { type: boolean }
+        memory_pressure: { type: boolean }
+        cpu_overload: { type: boolean }
+        context_count_high: { type: boolean }
+
+        # Error tracking
+        recent_errors:
+          type: array
+          items: { $ref: './event-entities.yaml#/components/schemas/ErrorDetails' }
+        error_rate: { type: number, minimum: 0, maximum: 1 }
+
+        # Recovery information
+        auto_recovery_enabled: { type: boolean, default: true }
+        recovery_attempts: { type: integer, minimum: 0 }
+        last_recovery_at: { type: number }
+
+    # ---------- Support Entities ----------
+    BrowserCookie:
+      type: object
+      required: [name, value, domain]
+      properties:
+        name: { type: string }
+        value: { type: string }
+        domain: { type: string }
+        path: { type: string, default: "/" }
+        expires: { type: number }
+        secure: { type: boolean, default: false }
+        http_only: { type: boolean, default: false }
+        same_site: { type: string, enum: [Strict, Lax, None] }
+
+    ProxyConfig:
+      type: object
+      properties:
+        enabled: { type: boolean, default: false }
+        server: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        username: { type: string }
+        password: { type: string }
+        bypass_list: { type: array, items: { type: string } }
+
+    # ---------- Evidence Collection ----------
+    BrowserScreenshot:
+      type: object
+      required: [screenshot_id, page_id, timestamp, file_path]
+      properties:
+        screenshot_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        page_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        timestamp: { type: number }
+        file_path: { type: string }
+
+        # Screenshot configuration
+        full_page: { type: boolean, default: false }
+        quality: { type: integer, minimum: 0, maximum: 100, default: 90 }
+        format: { type: string, enum: [png, jpeg], default: png }
+
+        # Context information
+        turn_address: { $ref: './context-management.yaml#/components/schemas/TurnAddress' }
+        action_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        description: { type: string }
+
+        # Image metadata
+        dimensions:
+          type: object
+          properties:
+            width: { type: integer, minimum: 1 }
+            height: { type: integer, minimum: 1 }
+        file_size_bytes: { type: integer, minimum: 1 }

@@ -1,0 +1,92 @@
+[
+{
+"id": "ACT-1",
+"description": "Actor is pluggable via actor key; swapping actor changes selection behavior without changing strategies. ",
+"priority": "High"
+},
+{
+"id": "STR-1",
+"description": "Strategy contracts are pure, deterministic, and family-scoped: Wordle exposes next\_guess(state, run\_vars)->str; RPA Challenge exposes next\_actions(state, run\_vars)->list\[dict]. No I/O. ",
+"priority": "High"
+},
+{
+"id": "STR-2",
+"description": "Required per-candidate metrics: conf and lev\_last; all metrics normalized to \[0,1]. Optional metrics include lev\_hist, entropy, pattern, freq\_rank, novelty, risk. ",
+"priority": "High"
+},
+{
+"id": "STR-3",
+"description": "Word-list strategies may return multiple candidates; these enter the pool and must have at least conf and lev\_last available at fusion time. ",
+"priority": "Medium"
+},
+{
+"id": "ACT-2",
+"description": "Every turn, run ALL declared strategies; actor selects from the fused union pool and may inspect metrics (sneak-peek). ",
+"priority": "High"
+},
+{
+"id": "STR-4",
+"description": "Fusion & dedupe over candidates: for positive metrics (entropy, pattern, conf, freq\_rank, novelty, risk) take max; for distance metrics (lev\_last, lev\_hist) take min; keep provenance of contributing strategies. ",
+"priority": "High"
+},
+{
+"id": "ACT-3",
+"description": "Actor selection over fused pool: apply filters (hard\_mode, wordlist, persona obscurity), score via persona weights, and choose by argmax|softmax|epsilon\_greedy; deterministic under a seed. ",
+"priority": "High"
+},
+{
+"id": "ACT-4",
+"description": "Phase model (opening|midgame|endgame): exactly one phase active per turn via first-matching enter\_if; only phase-listed strategies run; persona\_overrides apply non-destructively; endgame may enable “bomb”; opening may allow “nonsense”. ",
+"priority": "High"
+},
+{
+"id": "ACT-5",
+"description": "Phase effects: Opening favors frequency/diversity and may allow nonsense under low-info; Midgame emphasizes pattern/constraint; Endgame boosts confidence, tightens lev penalties, enables bomb per config. ",
+"priority": "Medium"
+},
+{
+"id": "ACT-6",
+"description": "Persona JSON defines mode (human|machine), seed, weights for metrics, policy (argmax|softmax|epsilon\_greedy with temperature/epsilon), and style (typing\_wpm, jitters, delays, errors, obscure\_cutoff). ",
+"priority": "High"
+},
+{
+"id": "ACT-7",
+"description": "Human vs machine gates: Human may resample with higher temperature on low confidence and obey obscure\_cutoff; Machine ignores these gates and selects strictly per policy. ",
+"priority": "Medium"
+},
+{
+"id": "ACT-8",
+"description": "Turn choreography (actor side): simulate human timing (consider pause, typing WPM with jitter, backspace/mistype, enter delay scaled by confidence); if time budget is exceeded, skip extra delays to submit within the window. ",
+"priority": "Medium"
+},
+{
+"id": "STR-5",
+"description": "StrategyOut format: each strategy returns a mapping of word→partial\_metrics; typical contributors: entropy (entropy, pattern), distance (lev\_last, lev\_hist, novelty), confidence (conf), freq (freq\_rank). ",
+"priority": "Medium"
+},
+{
+"id": "ACT-9",
+"description": "Events for telemetry (best-effort): log Persona, StrategySelect (candidates/chosen), Score (word, score, metrics), and HumanAct (typing/backspace/enter delay). ",
+"priority": "Low"
+},
+{
+"id": "ACT-10",
+"description": "Acceptance (actor/strategy): AC1 determinism by seed; AC2 persona effect on selection; AC3 human obscure\_cutoff respected; AC4 timeboxing respected by actor; AC5 fusion rules enforced; AC6 higher lev\_last reduces selection likelihood when weight is negative. ",
+"priority": "High"
+},
+{
+"id": "STR-6",
+"description": "Earlier selector plan (sequential strategy tries) — superseded by always-run-all: plan has default and overrides with predicates; choose first valid guess from ordered strategies, else no\_guess. (Kept for history; later text adopts run-all + fuse.) ",
+"priority": "Info"
+},
+{
+"id": "STR-7",
+"description": "Strategy interface (async-friendly): strategies must be fast, pure, and may be run concurrently; Protocol returns {"strategy", "candidates":\[{"word","metrics"}...]}. ",
+"priority": "Medium"
+},
+{
+"id": "STR-8",
+"description": "Wordle-specific constraint to strategies: next\_guess must honor dynamic state.word\_len and remaining attempts provided by runner. ",
+"priority": "High"
+}
+]

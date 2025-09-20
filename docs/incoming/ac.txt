@@ -1,0 +1,71 @@
+Accetnapnce critearia
+
+
+
+
+### Runbook Management
+
+* A user shall be able to create a new runbook, specifying which games and variants it contains.
+* A user shall be able to start, pause, resume, and cancel a runbook through visible controls.
+* When a runbook is paused, the system shall finish the current turn and then halt further game interaction until resumed.
+* When a runbook is canceled, the system shall stop all further interaction and mark the runbook as canceled in the interface.
+
+### Game Play Visibility
+
+* The control panel shall display the current play, round, and turn being executed.
+* A user shall see whether a round ends because of a successful solution or because all attempts were exhausted.
+* Feedback from each attempt (e.g. green/yellow/gray tiles for Wordle, form results for RPA Challenge) shall be shown in the interface.
+
+### Auxiliary Actions
+
+* After each turn, auxiliary actions such as posting a live comment shall always be attempted, and their results shall be visible in the runbook’s timeline.
+* If an auxiliary action cannot be completed in time, the system shall show that it was skipped, without blocking main gameplay.
+
+### Personas and Strategies
+
+* A user shall be able to choose a “personality” (e.g. careful, bold, machine-like) for the actor that plays the game.
+* The system shall reflect this personality in observable behavior, such as word choice, boldness of guesses, or simulated typing style.
+
+### Monitoring & Events
+
+* An administrator shall be able to view a timeline of events (turns, round starts, auxiliary actions, phase changes) for each runbook.
+* All context updates and state changes shall be visible to the administrator in the control panel without requiring manual refresh.
+
+### Error Handling
+
+* If a game interaction fails, the system shall clearly mark the turn or round as failed and continue or stop according to the runbook’s error policy.
+* Users shall be notified when the system runs in a degraded mode (e.g. inferred settings instead of fully specified variant configuration).
+
+
+
+### Session & Scheduling
+
+* The administrator shall be able to configure the global “tick speed” and minimum pause between turns, and these settings shall apply consistently across all runbooks.
+* When multiple runbooks are running, the system shall ensure fairness so that one runbook cannot monopolize all execution time.
+
+### Runbook Lifecycle & History
+
+* Completed runbooks shall remain accessible for review, including all turns, results, and auxiliary actions.
+* A user shall be able to duplicate an existing runbook definition to start a new session with similar settings.
+* Administrators shall be able to export runbook history for reporting or analysis.
+
+### Variant & Family Management
+
+* A user shall be able to register a new game family or variant (even with incomplete specification), and the system shall attempt to probe missing details.
+* The interface shall indicate which parts of a variant configuration were provided and which were inferred.
+
+### Observability & Transparency
+
+* The control panel shall highlight the current **phase** of gameplay (opening, midgame, endgame) so that a user understands why strategies shift.
+* Strategy selections made by the actor shall be traceable in the timeline, including when “nonsense” or “bomb” choices occur.
+* Auxiliary actions shall log whether they succeeded, failed, or were skipped, and why.
+
+### Multi-User & Security
+
+* Users shall authenticate before creating or controlling runbooks.
+* Permissions shall ensure that only authorized users can pause, resume, or cancel sessions.
+
+### Robustness
+
+* If a runner crashes mid-turn, the system shall mark the permit as failed and allow the runbook to continue or stop according to its error policy.
+* The interface shall clearly signal degraded modes (e.g., inferred selectors, fallback strategies).

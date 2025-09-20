@@ -1,0 +1,207 @@
+# Event and Monitoring Entities
+# System events, monitoring, and observability data structures
+
+components:
+  schemas:
+
+    # ---------- Aux / Events / Results ----------
+    AuxSpec:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [livecomment, screenshot, recording, metrics] }
+        template: { type: string }
+        config: { type: object, additionalProperties: true }
+
+    Event:
+      type: object
+      required: [stage, ts, session, runbook]
+      properties:
+        stage: { type: string } # e.g., Phase, Turn, StrategySelect, AuxStart/AuxDone, RoundStart/End
+        ts: { type: number }    # seconds (monotonic or epoch—pick one consistently)
+        session: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        runbook: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        play: { type: integer }
+        round: { type: integer }
+        turn: { type: integer }
+        data: { type: object, additionalProperties: true }
+
+    RunnerComplete:
+      type: object
+      required: [status, play, round, turn]
+      properties:
+        status: { type: string, enum: [ok, error] }
+        play: { type: integer }
+        round: { type: integer }
+        turn: { type: integer }
+        summary: { type: string }
+        family_outputs: { type: object, additionalProperties: true } # e.g., guess, feedback, metrics
+        execution_time_ms: { type: integer, minimum: 0 }
+        error_details: { $ref: '#/components/schemas/ErrorDetails' }
+
+    # ---------- Error Handling ----------
+    ErrorDetails:
+      type: object
+      required: [error_type, message, timestamp]
+      properties:
+        error_type: { type: string, enum: [validation, timeout, network, game, strategy, browser] }
+        message: { type: string }
+        timestamp: { type: number }
+        stack_trace: { type: string }
+        context: { type: object, additionalProperties: true }
+        recovery_action: { type: string }
+
+    ErrorReport:
+      type: object
+      required: [id, error_details, session, runbook]
+      properties:
+        id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        error_details: { $ref: '#/components/schemas/ErrorDetails' }
+        session: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        runbook: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        play: { type: integer }
+        round: { type: integer }
+        turn: { type: integer }
+        resolved: { type: boolean, default: false }
+        resolution_notes: { type: string }
+
+    # ---------- Monitoring and Metrics ----------
+    SystemMetrics:
+      type: object
+      required: [timestamp, cpu_usage, memory_usage, active_sessions]
+      properties:
+        timestamp: { type: number }
+        cpu_usage: { type: number, minimum: 0, maximum: 100 }
+        memory_usage: { type: number, minimum: 0, maximum: 100 }
+        disk_usage: { type: number, minimum: 0, maximum: 100 }
+        active_sessions: { type: integer, minimum: 0 }
+        active_permits: { type: integer, minimum: 0 }
+        service_health:
+          type: object
+          properties:
+            scheduler: { $ref: '#/components/schemas/ServiceHealth' }
+            runbook_api: { $ref: '#/components/schemas/ServiceHealth' }
+            browser_runner: { $ref: '#/components/schemas/ServiceHealth' }
+            controlpanel: { $ref: '#/components/schemas/ServiceHealth' }
+
+    ServiceHealth:
+      type: object
+      required: [status, timestamp, response_time_ms]
+      properties:
+        status: { type: string, enum: [healthy, degraded, unhealthy] }
+        timestamp: { type: number }
+        response_time_ms: { type: number, minimum: 0 }
+        error_rate: { type: number, minimum: 0, maximum: 1 }
+        throughput: { type: number, minimum: 0 }
+        last_error: { type: string }
+
+    SessionMetrics:
+      type: object
+      required: [session_id, start_time, permits_issued, permits_completed]
+      properties:
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        start_time: { type: number }
+        end_time: { type: number }
+        duration_ms: { type: integer, minimum: 0 }
+        permits_issued: { type: integer, minimum: 0 }
+        permits_completed: { type: integer, minimum: 0 }
+        permits_failed: { type: integer, minimum: 0 }
+        average_turn_duration_ms: { type: number, minimum: 0 }
+        strategy_usage: { type: object, additionalProperties: { type: integer } }
+        error_count: { type: integer, minimum: 0 }
+        success_rate: { type: number, minimum: 0, maximum: 1 }
+
+    PerformanceMetrics:
+      type: object
+      required: [operation, duration_ms, timestamp]
+      properties:
+        operation: { type: string }
+        duration_ms: { type: number, minimum: 0 }
+        timestamp: { type: number }
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        runbook_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        success: { type: boolean }
+        error_type: { type: string }
+        metadata: { type: object, additionalProperties: true }
+
+    # ---------- Audit and Logging ----------
+    AuditEvent:
+      type: object
+      required: [event_type, actor, timestamp, resource]
+      properties:
+        id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        event_type: { type: string, enum: [create, read, update, delete, execute, access] }
+        actor: { type: string }  # user ID or service name
+        timestamp: { type: number }
+        resource: { type: string }
+        resource_id: { type: string }
+        action: { type: string }
+        result: { type: string, enum: [success, failure, partial] }
+        details: { type: object, additionalProperties: true }
+        ip_address: { type: string }
+        user_agent: { type: string }
+
+    LogEntry:
+      type: object
+      required: [level, message, timestamp, source]
+      properties:
+        level: { type: string, enum: [debug, info, warning, error, critical] }
+        message: { type: string }
+        timestamp: { type: number }
+        source: { type: string }  # service name
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        runbook_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        correlation_id: { type: string }
+        metadata: { type: object, additionalProperties: true }
+
+    # ---------- Commentary and Observations ----------
+    Commentary:
+      type: object
+      required: [id, type, content, timestamp]
+      properties:
+        id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        type: { type: string, enum: [live, post_turn, post_round, post_game, analysis] }
+        content: { type: string }
+        timestamp: { type: number }
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        runbook_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        play: { type: integer }
+        round: { type: integer }
+        turn: { type: integer }
+        context: { type: object, additionalProperties: true }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+
+    Screenshot:
+      type: object
+      required: [id, timestamp, image_path]
+      properties:
+        id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        timestamp: { type: number }
+        image_path: { type: string }
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        runbook_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        play: { type: integer }
+        round: { type: integer }
+        turn: { type: integer }
+        description: { type: string }
+        metadata:
+          type: object
+          properties:
+            viewport_width: { type: integer }
+            viewport_height: { type: integer }
+            url: { type: string }
+            selector: { type: string }
+
+    Recording:
+      type: object
+      required: [id, timestamp, video_path, duration_ms]
+      properties:
+        id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        timestamp: { type: number }
+        video_path: { type: string }
+        duration_ms: { type: integer, minimum: 0 }
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        runbook_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        description: { type: string }
+        format: { type: string, enum: [mp4, webm] }
+        quality: { type: string, enum: [low, medium, high] }

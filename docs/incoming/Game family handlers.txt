@@ -1,0 +1,132 @@
+
+
+Game family handlers
+
+# Goal
+
+Design **Game Family Handlers** as pluggable modules that work even with **incomplete variant specs** (missing selectors, rules, timings).
+
+# Principles
+
+* **Pure contracts + heuristics fallback**.
+* **Capability discovery** (DOM probes) before use.
+* **Graceful degradation** with **capability flags**.
+* **Telemetry-first** (emit what was inferred vs. provided).
+
+# Handler Contract (Python skeleton)
+
+```python
+class FamilyHandler(Protocol):
+    family: str  # "wordle" | "rpa_challenge" | …
+
+    async def probe(self, page) -> dict:
+        """Return capabilities & inferred selectors; never raise.
+        e.g., {"ok": true, "selectors": {...}, "k":5, "m":6, "caps":{"keyboard":true}}"""
+
+    async def round_init(self, page, vars: dict, inferred: dict) -> dict:
+        """Resolve final config: merge vars ⊕ inferred ⊕ defaults; return round_ctx."""
+
+    async def run_turn(self, page, state: dict, cfg: dict, deadline_ts: float) -> dict:
+        """Execute one turn. Must respect deadline. Return:
+        {"summary": "...", "state": {...}, "aux_min": {"template": "..."},
+         "family_outputs": {...}}"""
+
+    def required_keys(self) -> set[str]:
+        """Minimal keys expected in vars; used for validation/warnings."""
+```
+
+# Inference & Degradation
+
+* **Selectors inference graph**: try `vars.selectors.X` → probe CSS set → regex fallback → text search.
+* **Timing**: use Scheduler’s permit; if variant lacks `pause_ms`, derive from DOM latency (first-row settle time p50 cached).
+* **Rules**: if hard-mode unknown, detect by attempting illegal move in dry-run (feature test), then revert.
+
+# Manifest (per-family)
+
+```yaml
+apiVersion: v1
+kind: FamilyHandler
+family: wordle
+defaults:
+  selectors: { row: ".Row", tile: ".Tile", input: "[data-keyboard]" }
+  class_to_symbol: { green: "🟩", yellow: "🟨", gray: "⬛" }
+  timing: { pause_ms: 800 }
+capabilities:
+  probes:
+    - name: keyboard
+      css_any: ["#keyboard", "[data-keyboard]"]
+    - name: grid
+      css_all: [".Row .Tile"]
+  metrics: ["pattern_fit","entropy","lev_last","conf"]
+```
+
+# Validation (accept incomplete)
+
+* **Soft validate**: warn on missing `vars.selectors`; continue with `probe()` results.
+* **Spec score** (0..1): fraction of keys provided; attach to events.
+* **Capability flags** in `round_ctx.caps` (e.g., `{"keyboard":true,"grid":true}`).
+
+# Wordle Handler (example)
+
+```python
+class WordleHandler(FamilyHandler):
+    family = "wordle"
+
+    async def probe(self, page):
+        rows = await page.query_selector_all(".Row, .row, [class*=row]")
+        tiles = await (rows[0].query_selector_all(".Tile, .tile, [class*=tile]") if rows else [])
+        return {"ok": bool(rows and tiles),
+                "selectors": {"row": best(".Row", ".row"), "tile": best(".Tile",".tile")},
+                "k": len(tiles) or None, "m": len(rows) or None,
+                "caps": {"keyboard": bool(await page.query_selector("[data-key]"))}}
+
+    async def round_init(self, page, vars, inf):
+        k = vars.get("k") or inf.get("k")
+        m = vars.get("m") or inf.get("m")
+        return {"k": k, "m": m, "selectors": vars.get("selectors",{}) | inf.get("selectors",{})}
+
+    async def run_turn(self, page, state, cfg, ddl):
+        # strategies already computed; actor picked 'guess'
+        # (state contains 'guess' when called; or compute here if desired)
+        sel = cfg["selectors"]
+        await page.fill(sel.get("input","input[name=q]"), state["guess"])
+        await page.keyboard.press("Enter")
+        fb = await parse_row_feedback(page, sel, cfg["k"], ddl)
+        state = update_state(state, fb)
+        return {"summary": f'{state["guess"]} → {fb}',
+                "state": state,
+                "aux_min": {"template":"{guess} → {feedback}"},
+                "family_outputs": {"guess": state["guess"], "feedback": fb}}
+```
+
+# RPA Challenge Handler (example)
+
+* **Probe**: detect table form fields, submit button; count rows.
+* **Round init**: map labels→selectors (heuristic label-for/id matching).
+* **Turn**: fill required row fields; submit; parse result counters.
+
+# OpenAPI Entities (tie to SDK)
+
+* `TurnPayload` includes `family`, `variant`, `url`, `vars` (may be partial).
+* `Event` gains `inference`: `{provided_keys:[], inferred_keys:[], spec_score:0.6}`.
+
+# Error & Telemetry
+
+* **Statuses**: `ok | degraded | unknown-variant`.
+* Emit: `Probe`, `Infer`, `Degrade`, `Turn`, `RoundStart/End`.
+* Never throw on missing optional keys; **return degraded** with notes.
+
+# Testing (incomplete-spec focus)
+
+* Fixture pages: **full**, **partial**, **minimal** DOM.
+* ACs:
+
+  * Probing recovers `k,m` when absent.
+  * Handler respects deadline (`≤ permit.deadline_ts`).
+  * Degraded mode still produces valid `family_outputs`.
+
+# Extensibility
+
+* New family = new module with `probe/round_init/run_turn`.
+* Register via entry points (e.g., `yourproj.game_families`).
+* Versioned manifests (`apiVersion`) to evolve fields safely.

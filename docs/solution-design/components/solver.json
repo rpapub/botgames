@@ -1,0 +1,72 @@
+[
+{
+"id": "SOL-1",
+"description": "Every turn, execute all declared strategies; each may yield multiple candidates. Actor selects from the union pool; can inspect ("sneak-peek") metrics.",
+"priority": "High "
+},
+{
+"id": "SOL-2",
+"description": "Strategy output normalization: metrics must include at least conf and lev\_last; all metrics are pre-normalized to \[0,1].",
+"priority": "High "
+},
+{
+"id": "SOL-3",
+"description": "Fusion & dedupe over the union pool: for positive metrics (entropy, pattern, conf, freq\_rank, novelty, risk) take max; for distance-like (lev\_last, lev\_hist) take min; attach provenance of contributing strategies.",
+"priority": "High "
+},
+{
+"id": "SOL-4",
+"description": "Actor selection operates only on the fused pool; apply persona gates (e.g., obscurity) and scoring via persona weights; selection policy is argmax|softmax|epsilon\_greedy; deterministic under a seed.",
+"priority": "High "
+},
+{
+"id": "SOL-5",
+"description": "Word-list strategies may return a set of candidates; these enter the pool and must have conf and lev\_last computed at fusion.",
+"priority": "Medium "
+},
+{
+"id": "SOL-6",
+"description": "Per-turn choreography for solver: run ALL strategies (pure, CPU-only) → fuse → actor picks guess; emit best-effort events: StrategiesStart, StrategiesDone(pool size), ActorPick(name, score).",
+"priority": "Medium "
+},
+{
+"id": "SOL-7",
+"description": "Phase model controls solver behavior: per turn, first matching phase `enter_if` wins; only that phase’s strategies execute; persona\_overrides apply without mutating base persona.",
+"priority": "High "
+},
+{
+"id": "SOL-8",
+"description": "Phase effects: Opening favors coverage/high-frequency (allow "nonsense" under low-info); Midgame favors pattern/constraint satisfaction; Endgame minimizes ambiguity, boosts confidence, and may enable a bomb rule.",
+"priority": "Medium "
+},
+{
+"id": "SOL-9",
+"description": "Strategy contracts are pure and family-scoped: Wordle exposes `next_guess(state, run_vars) -> str`; RPA Challenge exposes `next_actions(state, run_vars) -> list[dict]`.",
+"priority": "High "
+},
+{
+"id": "SOL-10",
+"description": "Wordle-specific solver constraints: strategy must respect dynamic word length k and remaining attempts m per round; state provides `word_len` and `remaining`.",
+"priority": "High "
+},
+{
+"id": "SOL-11",
+"description": "Metrics set for human/machine plausibility includes (at minimum) lev\_last and conf; optional metrics: lev\_hist, entropy, pattern, freq\_rank, novelty, risk.",
+"priority": "Medium "
+},
+{
+"id": "SOL-12",
+"description": "Persona-driven selection modifiers: optional behaviors like bomb pick (final row) and nonsense pick (low-info) are gated by persona probabilities and safeguards (e.g., obey pattern constraints in hard mode; avoid obscure words per cutoff; no duplicate guesses).",
+"priority": "Medium "
+},
+{
+"id": "SOL-13",
+"description": "Phase-plan predicates DSL for solver routing uses symbols: turn, remaining, greens, yellows, grays, remaining\_set; exactly one phase active per turn.",
+"priority": "Medium "
+},
+{
+"id": "SOL-14",
+"description": "If all strategies fail to yield a valid candidate, the solver emits `NoGuess` and the turn is marked error.",
+"priority": "Medium "
+}
+]

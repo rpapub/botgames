@@ -1,0 +1,660 @@
+# Timing Coordination System Entities
+# Global tick coordination, permit timing, and deadline enforcement
+
+components:
+  schemas:
+
+    # ---------- Global Tick Coordination ----------
+    TickBoundary:
+      type: object
+      required: [tick_number, boundary_time, next_boundary_time, tolerance]
+      properties:
+        tick_number: { type: integer, minimum: 0, description: "Sequential tick identifier" }
+        boundary_time: { type: number, description: "Monotonic timestamp of tick boundary" }
+        next_boundary_time: { type: number, description: "Timestamp of next tick boundary" }
+        tolerance: { type: integer, minimum: 1, maximum: 100, default: 10, description: "Alignment tolerance in milliseconds" }
+        is_aligned: { type: boolean, description: "Whether current time is within tolerance of boundary" }
+
+        # Timing context
+        tick_interval_ms: { type: integer, minimum: 100, maximum: 10000, default: 1000 }
+        global_drift_ms: { type: number, description: "Current global timing drift" }
+
+        # Metadata
+        generated_at: { type: number, description: "Monotonic time when boundary was calculated" }
+        source: { type: string, enum: [coordinator, cache, fallback] }
+
+    GlobalTickCoordinator:
+      type: object
+      required: [coordinator_id, status, current_tick, sync_services]
+      properties:
+        coordinator_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        status: { type: string, enum: [initializing, running, paused, error, maintenance] }
+        current_tick: { $ref: '#/components/schemas/TickBoundary' }
+
+        # Configuration
+        tick_interval_ms: { type: integer, minimum: 100, maximum: 10000, default: 1000 }
+        tolerance_ms: { type: integer, minimum: 1, maximum: 100, default: 10 }
+
+        # Service synchronization
+        sync_services:
+          type: array
+          items: { $ref: '#/components/schemas/SyncServiceRegistration' }
+
+        # Drift monitoring
+        drift_detector: { $ref: '#/components/schemas/DriftDetector' }
+
+        # Performance metrics
+        performance_metrics: { $ref: '#/components/schemas/TickPerformanceMetrics' }
+
+        # Lifecycle
+        started_at: { type: number }
+        last_tick_at: { type: number }
+
+    SyncServiceRegistration:
+      type: object
+      required: [service_id, service_type, endpoint, status]
+      properties:
+        service_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        service_type: { type: string, enum: [scheduler, runbook_api, browser_runner, control_panel] }
+        endpoint: { type: string, format: uri, description: "Service tick synchronization endpoint" }
+        status: { type: string, enum: [registered, active, unresponsive, error] }
+
+        # Sync configuration
+        max_sync_latency_ms: { type: integer, minimum: 10, maximum: 1000, default: 100 }
+        timeout_ms: { type: integer, minimum: 100, maximum: 5000, default: 1000 }
+
+        # Performance tracking
+        last_sync_time: { type: number }
+        average_sync_latency_ms: { type: number, minimum: 0 }
+        sync_failure_count: { type: integer, minimum: 0 }
+
+        # Registration metadata
+        registered_at: { type: number }
+        last_seen_at: { type: number }
+
+    # ---------- Permit Timing Engine ----------
+    PermitTiming:
+      type: object
+      required: [permit_id, request_time, due_time, deadline_time, window_ms, lane_id]
+      properties:
+        permit_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        request_time: { type: number, description: "Monotonic time when permit was requested" }
+        due_time: { type: number, description: "Calculated permit due time aligned to tick boundary" }
+        deadline_time: { type: number, description: "Hard deadline for permit completion" }
+        window_ms: { type: integer, minimum: 100, maximum: 60000, description: "Execution window duration" }
+        lane_id: { type: string, description: "Lane identifier for this permit" }
+
+        # Game context
+        game_family: { type: string, enum: [wordle, rpa_challenge] }
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Session/properties/id' }
+
+        # Calculation metadata
+        calculation: { $ref: '#/components/schemas/PermitTimingCalculation' }
+
+        # Status tracking
+        status: { type: string, enum: [calculated, granted, executing, completed, timeout, cancelled] }
+        granted_at: { type: number }
+        execution_started_at: { type: number }
+        completed_at: { type: number }
+
+    PermitTimingCalculation:
+      type: object
+      required: [next_tick_boundary, min_gap_deadline]
+      properties:
+        next_tick_boundary: { type: number, description: "Next available tick boundary time" }
+        min_gap_deadline: { type: number, description: "Minimum gap constraint deadline" }
+        alignment_adjustment: { type: number, description: "Adjustment made for tick alignment" }
+
+        # Calculation inputs
+        last_permit_complete: { type: number, description: "Completion time of last permit in lane" }
+        min_gap_ms: { type: integer, minimum: 0, description: "Minimum gap between permits in lane" }
+
+        # Network compensation
+        network_latency_estimate_ms: { type: number, minimum: 0 }
+        latency_safety_margin: { type: number, minimum: 1.0, maximum: 3.0, default: 1.5 }
+
+        # Calculation metadata
+        calculated_at: { type: number }
+        calculation_duration_ms: { type: number, minimum: 0 }
+
+    PermitExecution:
+      type: object
+      required: [permit_id, start_time, status]
+      properties:
+        permit_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        start_time: { type: number, description: "Actual execution start time" }
+        end_time: { type: number, description: "Actual execution end time" }
+        status: { type: string, enum: [executing, completed, timeout, error, cancelled] }
+
+        # Execution metrics
+        window_utilization: { type: number, minimum: 0.0, maximum: 1.0, description: "Fraction of window used" }
+        deadline_met: { type: boolean, description: "Whether execution completed before deadline" }
+        deadline_margin_ms: { type: number, description: "Time remaining before deadline (negative if exceeded)" }
+
+        # Results
+        result: { type: object, additionalProperties: true, description: "Execution result data" }
+        error: { type: string, description: "Error message if execution failed" }
+
+        # Performance data
+        cpu_usage_percent: { type: number, minimum: 0, maximum: 100 }
+        memory_usage_mb: { type: number, minimum: 0 }
+
+    # ---------- Lane Timing Management ----------
+    LaneTimingController:
+      type: object
+      required: [lane_id, lane_type, config, state]
+      properties:
+        lane_id: { type: string, description: "Unique lane identifier" }
+        lane_type: { type: string, enum: [main, aux] }
+        config: { $ref: '#/components/schemas/LaneTimingConfig' }
+        state: { $ref: '#/components/schemas/LaneTimingState' }
+
+        # Performance tracking
+        metrics: { $ref: '#/components/schemas/LanePerformanceMetrics' }
+
+        # Lifecycle
+        created_at: { type: number }
+        last_permit_at: { type: number }
+
+    LaneTimingConfig:
+      type: object
+      required: [min_gap_ms, default_window_ms, timeout_ms]
+      properties:
+        min_gap_ms: { type: integer, minimum: 0, maximum: 60000, description: "Minimum gap between permits" }
+        default_window_ms: { type: integer, minimum: 100, maximum: 60000, description: "Default execution window" }
+        timeout_ms: { type: integer, minimum: 100, maximum: 60000, description: "Hard timeout for operations" }
+        max_concurrent_permits: { type: integer, minimum: 1, maximum: 100, default: 1 }
+
+        # Lane-specific behavior
+        graceful_timeout: { type: boolean, default: false, description: "Whether to handle timeouts gracefully (aux lanes)" }
+        budget_enforcement: { type: boolean, default: true, description: "Whether to enforce timing budgets" }
+
+    LaneTimingState:
+      type: object
+      required: [last_permit_complete, active_permits, total_permits]
+      properties:
+        last_permit_complete: { type: number, description: "Completion time of last permit" }
+        active_permits: { type: integer, minimum: 0, description: "Currently executing permits" }
+        total_permits: { type: integer, minimum: 0, description: "Total permits processed" }
+
+        # Performance state
+        average_window_utilization: { type: number, minimum: 0.0, maximum: 1.0 }
+        deadline_violation_count: { type: integer, minimum: 0 }
+        timeout_count: { type: integer, minimum: 0 }
+
+        # Last update
+        state_updated_at: { type: number }
+
+    # ---------- Game-Specific Timing ----------
+    GameTimingAdapter:
+      type: object
+      required: [game_family, timing_config]
+      properties:
+        game_family: { type: string, enum: [wordle, rpa_challenge] }
+        timing_config: { $ref: '#/components/schemas/GameTimingConfig' }
+
+        # Dynamic adjustments
+        complexity_adjustments: { $ref: '#/components/schemas/ComplexityTimingAdjustments' }
+        persona_adjustments: { $ref: '#/components/schemas/PersonaTimingAdjustments' }
+
+    GameTimingConfig:
+      type: object
+      required: [base_turn_window_ms, aux_budget_ms]
+      properties:
+        base_turn_window_ms: { type: integer, minimum: 500, maximum: 10000, description: "Base turn execution window" }
+        aux_budget_ms: { type: integer, minimum: 100, maximum: 2000, description: "Auxiliary operation budget" }
+
+        # Game-specific parameters
+        complexity_scaling_factor: { type: number, minimum: 0.5, maximum: 3.0, default: 1.0 }
+        skill_level_multipliers:
+          type: object
+          properties:
+            novice: { type: number, minimum: 0.5, maximum: 3.0, default: 1.5 }
+            intermediate: { type: number, minimum: 0.5, maximum: 3.0, default: 1.0 }
+            expert: { type: number, minimum: 0.5, maximum: 3.0, default: 0.8 }
+
+        # Timing limits
+        max_window_multiplier: { type: number, minimum: 1.0, maximum: 3.0, default: 1.5 }
+        min_window_ms: { type: integer, minimum: 100, maximum: 5000, default: 500 }
+
+    ComplexityTimingAdjustments:
+      type: object
+      properties:
+        # Game state complexity factors
+        constraint_count_factor: { type: number, minimum: 0.0, maximum: 2.0 }
+        vocabulary_size_factor: { type: number, minimum: 0.0, maximum: 2.0 }
+        turn_number_factor: { type: number, minimum: 0.0, maximum: 2.0 }
+
+        # Calculated adjustments
+        complexity_score: { type: number, minimum: 0.0, maximum: 10.0 }
+        time_multiplier: { type: number, minimum: 0.5, maximum: 3.0 }
+        adjusted_window_ms: { type: integer, minimum: 100 }
+
+    PersonaTimingAdjustments:
+      type: object
+      properties:
+        # Persona-based factors
+        skill_multiplier: { type: number, minimum: 0.5, maximum: 3.0 }
+        confidence_factor: { type: number, minimum: 0.0, maximum: 2.0 }
+        hesitation_factor: { type: number, minimum: 0.0, maximum: 2.0 }
+
+        # Emotional state impacts
+        frustration_impact: { type: number, minimum: 0.0, maximum: 2.0 }
+        fatigue_impact: { type: number, minimum: 0.0, maximum: 2.0 }
+
+        # Final adjustments
+        final_multiplier: { type: number, minimum: 0.3, maximum: 3.0 }
+        adjusted_window_ms: { type: integer, minimum: 100 }
+
+    # ---------- Human Simulation Timing ----------
+    DecisionTimingBreakdown:
+      type: object
+      required: [base_time_ms, total_time_ms, window_utilization]
+      properties:
+        base_time_ms: { type: integer, minimum: 0, description: "Base decision time from persona" }
+        complexity_delay_ms: { type: integer, minimum: 0, description: "Additional time for complexity" }
+        confidence_delay_ms: { type: integer, minimum: 0, description: "Additional time for uncertainty" }
+        hesitation_delay_ms: { type: integer, minimum: 0, description: "Simulated hesitation time" }
+        total_time_ms: { type: integer, minimum: 0, description: "Total decision time" }
+
+        # Window management
+        available_window_ms: { type: integer, minimum: 0 }
+        window_utilization: { type: number, minimum: 0.0, maximum: 1.0 }
+        remaining_window_ms: { type: integer, minimum: 0 }
+        capped: { type: boolean, description: "Whether decision time was capped by window" }
+
+        # Calculation factors
+        complexity_factor: { type: number, minimum: 0.0, maximum: 10.0 }
+        confidence_factor: { type: number, minimum: 0.0, maximum: 1.0 }
+
+    TypingTimingBreakdown:
+      type: object
+      required: [text, base_typing_time_ms, final_time_ms, effective_wpm]
+      properties:
+        text: { type: string, description: "Text to be typed" }
+        base_typing_time_ms: { type: integer, minimum: 0, description: "Base typing time without errors" }
+        error_correction_time_ms: { type: integer, minimum: 0, description: "Time for error correction" }
+        final_time_ms: { type: integer, minimum: 0, description: "Total typing time including corrections" }
+
+        # Timing analysis
+        character_timings:
+          type: array
+          items: { $ref: '#/components/schemas/CharacterTiming' }
+
+        average_char_time_ms: { type: number, minimum: 0 }
+        effective_wpm: { type: number, minimum: 0, description: "Effective words per minute including errors" }
+
+        # Window constraints
+        available_window_ms: { type: integer, minimum: 0 }
+        capped: { type: boolean, description: "Whether typing time was capped by window" }
+
+    CharacterTiming:
+      type: object
+      required: [character, base_time_ms, jittered_time_ms]
+      properties:
+        character: { type: string, maxLength: 1 }
+        base_time_ms: { type: number, minimum: 0, description: "Base time for this character" }
+        jittered_time_ms: { type: number, minimum: 0, description: "Time with jitter applied" }
+        cumulative_time_ms: { type: number, minimum: 0, description: "Cumulative time to this character" }
+
+        # Character context
+        previous_character: { type: string, maxLength: 1 }
+        character_pair_difficulty: { type: string, enum: [easy, medium, hard, very_hard] }
+        hand_coordination: { type: string, enum: [same_hand, different_hands, thumb] }
+
+        # Error simulation
+        is_error: { type: boolean, default: false }
+        error_type: { type: string, enum: [substitution, insertion, deletion, transposition] }
+        correction_applied: { type: boolean, default: false }
+
+    # ---------- Session Timing Management ----------
+    SessionTimingManager:
+      type: object
+      required: [session_id, status, timing_state]
+      properties:
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Session/properties/id' }
+        status: { type: string, enum: [running, paused, completed, error] }
+        timing_state: { $ref: '#/components/schemas/SessionTimingState' }
+
+        # Pause/resume management
+        pause_resume_history:
+          type: array
+          items: { $ref: '#/components/schemas/PauseResumeEvent' }
+
+        # Lane controllers
+        lane_controllers:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/LaneTimingController' }
+
+        # Performance tracking
+        session_metrics: { $ref: '#/components/schemas/SessionTimingMetrics' }
+
+    SessionTimingState:
+      type: object
+      required: [current_tick, session_start_time]
+      properties:
+        current_tick: { $ref: '#/components/schemas/TickBoundary' }
+        session_start_time: { type: number, description: "Session start time" }
+        last_activity_time: { type: number, description: "Last timing activity" }
+
+        # Pause state
+        is_paused: { type: boolean, default: false }
+        pause_start_time: { type: number, description: "When session was paused" }
+        total_pause_duration_ms: { type: integer, minimum: 0, description: "Total time spent paused" }
+
+        # Active timing
+        active_permits: { type: integer, minimum: 0 }
+        pending_permits: { type: integer, minimum: 0 }
+
+    PauseResumeEvent:
+      type: object
+      required: [event_type, timestamp, tick_number]
+      properties:
+        event_type: { type: string, enum: [pause, resume] }
+        timestamp: { type: number, description: "Event timestamp" }
+        tick_number: { type: integer, minimum: 0, description: "Tick when event occurred" }
+
+        # Event details
+        duration_ms: { type: integer, minimum: 0, description: "Pause duration (for resume events)" }
+        latency_ms: { type: number, minimum: 0, description: "Event processing latency" }
+        tick_offset: { type: integer, description: "Tick offset applied during resume" }
+
+        # Context preservation
+        preserved_state: { type: object, additionalProperties: true, description: "State preserved during pause" }
+
+    # ---------- Performance Monitoring ----------
+    TimingPerformanceMetrics:
+      type: object
+      properties:
+        # Latency metrics
+        average_grant_latency_ms: { type: number, minimum: 0 }
+        p95_grant_latency_ms: { type: number, minimum: 0 }
+        p99_grant_latency_ms: { type: number, minimum: 0 }
+
+        # Execution metrics
+        average_execution_duration_ms: { type: number, minimum: 0 }
+        window_utilization_distribution: { $ref: '#/components/schemas/DistributionMetrics' }
+
+        # Violation metrics
+        deadline_violation_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+        timeout_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+        grant_latency_violation_rate: { type: number, minimum: 0.0, maximum: 1.0 }
+
+        # Trends
+        performance_trends: { $ref: '#/components/schemas/PerformanceTrends' }
+
+        # Time range
+        metrics_start_time: { type: number }
+        metrics_end_time: { type: number }
+        sample_count: { type: integer, minimum: 0 }
+
+    DistributionMetrics:
+      type: object
+      required: [mean, std_dev, sample_count]
+      properties:
+        mean: { type: number }
+        std_dev: { type: number, minimum: 0 }
+        sample_count: { type: integer, minimum: 1 }
+
+        # Distribution percentiles
+        percentiles:
+          type: object
+          properties:
+            p5: { type: number }
+            p10: { type: number }
+            p25: { type: number }
+            p50: { type: number }
+            p75: { type: number }
+            p90: { type: number }
+            p95: { type: number }
+            p99: { type: number }
+
+        # Distribution shape
+        min_value: { type: number }
+        max_value: { type: number }
+        skewness: { type: number }
+        kurtosis: { type: number }
+
+    PerformanceTrends:
+      type: object
+      properties:
+        # Trend analysis
+        grant_latency_trend: { type: string, enum: [improving, stable, degrading] }
+        execution_duration_trend: { type: string, enum: [improving, stable, degrading] }
+        violation_rate_trend: { type: string, enum: [improving, stable, degrading] }
+
+        # Trend data
+        trend_data_points:
+          type: array
+          items: { $ref: '#/components/schemas/TrendDataPoint' }
+
+        # Analysis period
+        analysis_start_time: { type: number }
+        analysis_end_time: { type: number }
+
+    TrendDataPoint:
+      type: object
+      required: [timestamp, value, metric_type]
+      properties:
+        timestamp: { type: number }
+        value: { type: number }
+        metric_type: { type: string, enum: [grant_latency, execution_duration, violation_rate] }
+        sample_count: { type: integer, minimum: 1 }
+
+    # ---------- Drift Detection and Correction ----------
+    DriftDetector:
+      type: object
+      required: [current_drift_ms, drift_rate, status]
+      properties:
+        current_drift_ms: { type: number, description: "Current timing drift in milliseconds" }
+        drift_rate: { type: number, description: "Rate of drift change (ms per ms)" }
+        hourly_drift_ms: { type: number, description: "Projected drift per hour" }
+        status: { type: string, enum: [normal, warning, critical] }
+
+        # Drift tolerance
+        max_drift_tolerance_ms: { type: number, minimum: 0.1, maximum: 10.0, default: 1.0 }
+        warning_threshold_ms: { type: number, minimum: 0.1, maximum: 5.0, default: 0.5 }
+
+        # Measurement history
+        drift_measurements:
+          type: array
+          items: { $ref: '#/components/schemas/DriftMeasurement' }
+          maxItems: 1000
+
+        # Correction tracking
+        last_correction_at: { type: number }
+        correction_count: { type: integer, minimum: 0 }
+
+    DriftMeasurement:
+      type: object
+      required: [timestamp, drift_ms, source]
+      properties:
+        timestamp: { type: number, description: "Measurement timestamp" }
+        system_time: { type: number, description: "System time at measurement" }
+        monotonic_time: { type: number, description: "Monotonic time at measurement" }
+        drift_ms: { type: number, description: "Measured drift in milliseconds" }
+        source: { type: string, enum: [monotonic_vs_system, ntp_sync, external_reference] }
+
+        # Measurement context
+        measurement_method: { type: string }
+        confidence: { type: number, minimum: 0.0, maximum: 1.0 }
+
+    # ---------- Error Handling and Recovery ----------
+    TimingStateRecovery:
+      type: object
+      required: [session_id, recovery_type, status]
+      properties:
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Session/properties/id' }
+        recovery_type: { type: string, enum: [service_restart, network_partition, clock_adjustment] }
+        status: { type: string, enum: [initiated, in_progress, completed, failed] }
+
+        # Recovery data
+        persisted_state: { $ref: '#/components/schemas/PersistedTimingState' }
+        recovery_result: { $ref: '#/components/schemas/TimingRecoveryResult' }
+
+        # Recovery timing
+        initiated_at: { type: number }
+        completed_at: { type: number }
+        recovery_duration_ms: { type: integer, minimum: 0 }
+
+    PersistedTimingState:
+      type: object
+      required: [session_id, preserved_at, preserved_tick]
+      properties:
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Session/properties/id' }
+        preserved_at: { type: number, description: "When state was preserved" }
+        preserved_tick: { type: integer, minimum: 0, description: "Tick number when preserved" }
+
+        # Lane states
+        lane_states:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/LaneTimingState' }
+
+        # Active permits
+        active_permits:
+          type: array
+          items: { $ref: '#/components/schemas/PermitTiming' }
+
+        # Configuration
+        global_tick_ms: { type: integer, minimum: 100, maximum: 10000 }
+        tolerance_ms: { type: integer, minimum: 1, maximum: 100 }
+
+        # Session context
+        session_state: { type: string }
+        current_phase: { type: string }
+
+    TimingRecoveryResult:
+      type: object
+      required: [session_id, restored_at, graceful_recovery]
+      properties:
+        session_id: { $ref: './core-entities.yaml#/components/schemas/Session/properties/id' }
+        restored_at: { type: number, description: "When state was restored" }
+        downtime_ms: { type: integer, minimum: 0, description: "Duration of timing disruption" }
+        tick_offset: { type: integer, description: "Tick offset applied during recovery" }
+        graceful_recovery: { type: boolean, description: "Whether recovery was within acceptable limits" }
+
+        # Recovery details
+        restored_lanes: { type: integer, minimum: 0 }
+        recovered_permits: { type: integer, minimum: 0 }
+        discarded_permits: { type: integer, minimum: 0 }
+
+        # Recovery performance
+        recovery_accuracy: { type: number, minimum: 0.0, maximum: 1.0 }
+        timing_continuity_maintained: { type: boolean }
+
+    # ---------- Network Latency Compensation ----------
+    NetworkLatencyCompensator:
+      type: object
+      required: [enabled, latency_estimates]
+      properties:
+        enabled: { type: boolean, default: true }
+        default_latency_ms: { type: number, minimum: 1, maximum: 1000, default: 50 }
+        safety_margin_multiplier: { type: number, minimum: 1.0, maximum: 5.0, default: 1.5 }
+
+        # Per-service latency estimates
+        latency_estimates:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/ServiceLatencyEstimate' }
+
+        # Measurement configuration
+        measurement_interval_ms: { type: integer, minimum: 1000, maximum: 300000, default: 30000 }
+        measurement_history_size: { type: integer, minimum: 10, maximum: 1000, default: 100 }
+
+    ServiceLatencyEstimate:
+      type: object
+      required: [service_id, current_estimate_ms, confidence]
+      properties:
+        service_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        current_estimate_ms: { type: number, minimum: 0, description: "Current latency estimate" }
+        p95_estimate_ms: { type: number, minimum: 0, description: "95th percentile estimate" }
+        confidence: { type: number, minimum: 0.0, maximum: 1.0, description: "Estimate confidence" }
+
+        # Measurement history
+        recent_measurements:
+          type: array
+          items: { $ref: '#/components/schemas/LatencyMeasurement' }
+          maxItems: 100
+
+        # Estimate metadata
+        last_measured_at: { type: number }
+        measurement_count: { type: integer, minimum: 0 }
+        successful_measurements: { type: integer, minimum: 0 }
+
+    LatencyMeasurement:
+      type: object
+      required: [service_id, timestamp, successful]
+      properties:
+        service_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        timestamp: { type: number, description: "Measurement timestamp" }
+        round_trip_time_ms: { type: number, minimum: 0 }
+        one_way_latency_ms: { type: number, minimum: 0, description: "Estimated one-way latency" }
+        successful: { type: boolean, description: "Whether measurement succeeded" }
+
+        # Measurement details
+        method: { type: string, enum: [ping, http_request, tcp_connect] }
+        payload_size_bytes: { type: integer, minimum: 0 }
+        error: { type: string, description: "Error message if measurement failed" }
+
+    # ---------- Timing Validation and Testing ----------
+    TimingAccuracyValidator:
+      type: object
+      required: [validation_id, test_type, status]
+      properties:
+        validation_id: { $ref: './core-entities.yaml#/components/schemas/Id' }
+        test_type: { type: string, enum: [tick_alignment, deadline_enforcement, pause_resume_latency, drift_detection] }
+        status: { type: string, enum: [running, completed, failed] }
+
+        # Test configuration
+        test_duration_ms: { type: integer, minimum: 1000, maximum: 3600000 }
+        measurement_count: { type: integer, minimum: 10, maximum: 10000 }
+        tolerance_ms: { type: integer, minimum: 1, maximum: 100 }
+
+        # Test results
+        results: { $ref: '#/components/schemas/TimingValidationResults' }
+
+        # Test lifecycle
+        started_at: { type: number }
+        completed_at: { type: number }
+
+    TimingValidationResults:
+      type: object
+      required: [passed, measurements_taken, within_tolerance_count]
+      properties:
+        passed: { type: boolean, description: "Whether validation passed overall" }
+        measurements_taken: { type: integer, minimum: 0 }
+        within_tolerance_count: { type: integer, minimum: 0 }
+        tolerance_percentage: { type: number, minimum: 0.0, maximum: 100.0 }
+
+        # Statistical results
+        average_deviation_ms: { type: number, minimum: 0 }
+        max_deviation_ms: { type: number, minimum: 0 }
+        std_deviation_ms: { type: number, minimum: 0 }
+
+        # Detailed measurements
+        measurements:
+          type: array
+          items: { $ref: '#/components/schemas/TimingMeasurement' }
+          maxItems: 10000
+
+        # Pass/fail criteria
+        criteria_met:
+          type: object
+          properties:
+            tolerance_percentage_met: { type: boolean }
+            max_deviation_met: { type: boolean }
+            average_deviation_met: { type: boolean }
+
+    TimingMeasurement:
+      type: object
+      required: [timestamp, expected_value, actual_value, deviation_ms]
+      properties:
+        timestamp: { type: number }
+        expected_value: { type: number }
+        actual_value: { type: number }
+        deviation_ms: { type: number }
+        within_tolerance: { type: boolean }
+
+        # Measurement context
+        measurement_type: { type: string }
+        tick_number: { type: integer, minimum: 0 }
+        context: { type: object, additionalProperties: true }

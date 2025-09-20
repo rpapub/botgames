@@ -1,0 +1,164 @@
+# Game Family Entities
+# Game-specific contexts, payloads, and family abstractions
+
+components:
+  schemas:
+
+    # ---------- Family payloads ----------
+    TurnPayload:
+      type: object
+      required: [family, variant, url, vars, aux]
+      properties:
+        family:  { type: string, enum: [wordle, rpa_challenge] }
+        variant: { type: string }
+        url: { type: string, format: uri }
+        vars: { type: object, additionalProperties: true }
+        aux:  { type: array, items: { $ref: './event-entities.yaml#/components/schemas/AuxSpec' } }
+
+    RunContext:
+      type: object
+      properties:
+        wordle: { $ref: '#/components/schemas/WordleContext' }
+        rpa_challenge: { $ref: '#/components/schemas/RPAChallengeContext' }
+
+    # ---------- Wordle Family ----------
+    WordleContext:
+      type: object
+      properties:
+        rounds:
+          type: array
+          items:
+            type: object
+            required: [k, m, guesses, feedback]
+            properties:
+              k: { type: integer, minimum: 1 } # word length
+              m: { type: integer, minimum: 1 } # max turns
+              guesses:  { type: array, items: { type: string } }
+              feedback: { type: array, items: { type: string } }
+              stats:
+                type: object
+                properties:
+                  greens:  { type: integer, minimum: 0 }
+                  yellows: { type: integer, minimum: 0 }
+                  grays:   { type: integer, minimum: 0 }
+
+    WordleConstraints:
+      type: object
+      properties:
+        greens: { type: object, additionalProperties: { type: string } }  # position -> letter
+        yellows: { type: object, additionalProperties: { type: array, items: { type: integer } } }  # letter -> banned positions
+        min_counts: { type: object, additionalProperties: { type: integer } }  # letter -> min count
+        max_counts: { type: object, additionalProperties: { type: integer } }  # letter -> max count
+
+    WordleGameState:
+      type: object
+      required: [attempt_number, remaining_attempts, word_length, constraints, tried_words, confidence_level]
+      properties:
+        attempt_number: { type: integer, minimum: 1 }
+        remaining_attempts: { type: integer, minimum: 0 }
+        word_length: { type: integer, minimum: 3, maximum: 10 }
+        constraints: { $ref: '#/components/schemas/WordleConstraints' }
+        feedback_history:
+          type: array
+          items:
+            type: object
+            required: [guess, feedback]
+            properties:
+              guess: { type: string }
+              feedback: { type: array, items: { type: string, enum: [g, y, b] } }
+        tried_words: { type: array, items: { type: string } }
+        used_letters: { type: array, items: { type: string } }
+        confidence_level: { type: number, minimum: 0, maximum: 1 }
+        strategy_history: { type: array, items: { type: string } }
+        candidates: { type: array, items: { type: string } }
+        target_word: { type: string }  # for testing/simulation
+        error_count: { type: integer, minimum: 0 }
+
+    # ---------- RPA Challenge Family ----------
+    RPAChallengeContext:
+      type: object
+      properties:
+        forms:
+          type: array
+          items: { $ref: '#/components/schemas/FormConfig' }
+        fields:
+          type: array
+          items: { $ref: '#/components/schemas/FieldConfig' }
+        validation_rules:
+          type: array
+          items: { $ref: '#/components/schemas/ValidationRule' }
+
+    FormConfig:
+      type: object
+      required: [id, title, fields]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        fields: { type: array, items: { type: string } }
+        submit_selector: { type: string }
+        validation_delay_ms: { type: integer, minimum: 0 }
+
+    FieldConfig:
+      type: object
+      required: [id, type, selector]
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [text, email, phone, date, dropdown, checkbox, radio] }
+        selector: { type: string }  # CSS selector
+        label: { type: string }
+        required: { type: boolean, default: false }
+        validation_pattern: { type: string }  # regex pattern
+        placeholder: { type: string }
+        default_value: { type: string }
+
+    ValidationRule:
+      type: object
+      required: [field_id, rule_type]
+      properties:
+        field_id: { type: string }
+        rule_type: { type: string, enum: [required, email, phone, date, custom] }
+        pattern: { type: string }  # regex for custom validation
+        error_message: { type: string }
+
+    RPAGameState:
+      type: object
+      required: [current_form, completed_fields, remaining_fields, confidence_level]
+      properties:
+        current_form: { type: string }  # form ID
+        completed_fields: { type: array, items: { type: string } }  # field IDs
+        remaining_fields: { type: array, items: { type: string } }  # field IDs
+        field_values: { type: object, additionalProperties: { type: string } }  # field_id -> value
+        validation_errors: { type: array, items: { type: string } }
+        confidence_level: { type: number, minimum: 0, maximum: 1 }
+        completion_time_ms: { type: integer, minimum: 0 }
+        error_count: { type: integer, minimum: 0 }
+
+    # ---------- Generic Game Abstractions ----------
+    GameFamily:
+      type: object
+      required: [id, name, version, supported_variants]
+      properties:
+        id: { type: string, enum: [wordle, rpa_challenge] }
+        name: { type: string }
+        version: { type: string }
+        description: { type: string }
+        supported_variants: { type: array, items: { type: string } }
+        default_strategies: { type: array, items: { type: string } }
+        required_capabilities: { type: array, items: { type: string } }
+
+    GameVariant:
+      type: object
+      required: [id, family, name, config]
+      properties:
+        id: { type: string }
+        family: { type: string, enum: [wordle, rpa_challenge] }
+        name: { type: string }
+        description: { type: string }
+        config: { type: object, additionalProperties: true }  # variant-specific configuration
+        strategies: { type: array, items: { type: string } }
+        timing_requirements:
+          type: object
+          properties:
+            min_turn_duration_ms: { type: integer, minimum: 0 }
+            max_turn_duration_ms: { type: integer, minimum: 1 }
+            between_turn_delay_ms: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }

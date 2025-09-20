@@ -1,0 +1,117 @@
+# Core Orchestration Entities
+# Session lifecycle, permit management, and timing coordination
+
+components:
+  schemas:
+
+    Id: { type: string, format: uuid }
+
+    # ---------- Core orchestration ----------
+    Session:
+      type: object
+      required: [id, state, tick_ms, lanes, last_release]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        state: { type: string, enum: [running, paused, completed, canceled] }
+
+        # Actor lifecycle integration (from Actor-Persona System)
+        current_phase: { type: string, enum: [init, ready, round_start, turn_ready, turn_running, turn_done, round_complete, session_done] }
+        phase_transitions:
+          type: array
+          items: { $ref: '#/components/schemas/PhaseTransition' }
+        active_actors:
+          type: array
+          items: { $ref: './actor-persona-entities.yaml#/components/schemas/Actor/properties/actor_id' }
+
+        # Timing coordination integration
+        timing_manager: { $ref: './timing-entities.yaml#/components/schemas/SessionTimingManager' }
+        global_tick_coordinator: { $ref: './timing-entities.yaml#/components/schemas/GlobalTickCoordinator/properties/coordinator_id' }
+
+        tick_ms: { type: integer, minimum: 1 }
+        lanes:
+          type: object
+          additionalProperties:
+            type: object
+            required: [min_gap_ms, timeout_ms]
+            properties:
+              min_gap_ms: { type: integer, minimum: 0 }
+              timeout_ms: { type: integer, minimum: 1 }
+        last_release:
+          type: object
+          additionalProperties: { type: number } # monotonic seconds
+
+    Permit:
+      type: object
+      required: [permit_id, session, runbook, play, round, turn, lane, due_ts, deadline_ts, window_ms, aux_min_ms, payload]
+      properties:
+        permit_id: { $ref: '#/components/schemas/Id' }
+        session: { $ref: '#/components/schemas/Id' }
+        runbook: { $ref: '#/components/schemas/Id' }
+        play: { type: integer, minimum: 0 }
+        round: { type: integer, minimum: 0 }
+        turn:  { type: integer, minimum: 0 }
+        lane:  { type: string, enum: [main] }
+
+        # Timing coordination integration
+        permit_timing: { $ref: './timing-entities.yaml#/components/schemas/PermitTiming' }
+        execution_tracking: { $ref: './timing-entities.yaml#/components/schemas/PermitExecution' }
+        due_ts: { type: number }       # monotonic seconds
+        deadline_ts: { type: number }  # monotonic seconds
+        window_ms: { type: integer, minimum: 1 }
+        aux_min_ms: { type: integer, minimum: 0 }
+        payload: { $ref: './game-entities.yaml#/components/schemas/TurnPayload' }
+
+    PermitComplete:
+      type: object
+      required: [permit, status]
+      properties:
+        permit: { $ref: '#/components/schemas/Id' }
+        status: { type: string, enum: [ok, error, timeout] }
+
+    PhaseTransition:
+      type: object
+      required: [from_phase, to_phase, timestamp, trigger]
+      properties:
+        from_phase: { type: string, enum: [init, ready, round_start, turn_ready, turn_running, turn_done, round_complete, session_done] }
+        to_phase: { type: string, enum: [init, ready, round_start, turn_ready, turn_running, turn_done, round_complete, session_done] }
+        timestamp: { type: number }
+        trigger: { type: string, enum: [user_action, timeout, error, completion, external_event] }
+        context: { type: object, additionalProperties: true }
+        metrics: { type: object, additionalProperties: { type: number } }
+
+    # ---------- Runbooks ----------
+    Runbook:
+      type: object
+      required: [id, name, plays, on_error]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        plays:
+          type: array
+          items: { $ref: '#/components/schemas/Play' }
+        on_error: { type: string, enum: [fail-fast, continue] }
+        ctx: { $ref: './game-entities.yaml#/components/schemas/RunContext' }
+
+    Play:
+      type: object
+      required: [family, variant, url, timing]
+      properties:
+        family: { type: string, enum: [wordle, rpa_challenge] }
+        variant: { type: string }
+        url: { type: string, format: uri }
+        repeats: { type: string, enum: [auto], default: auto }
+        vars: { type: object, additionalProperties: true }
+        timing: { $ref: '#/components/schemas/Timing' }
+        actor: { type: string, default: baseactor }
+        actor_config: { $ref: './actor-persona-entities.yaml#/components/schemas/Actor' }
+        persona_id: { $ref: './actor-persona-entities.yaml#/components/schemas/Persona/properties/id' }
+        strategy_plan: { $ref: './strategy-entities.yaml#/components/schemas/StrategyPlan' }
+        phase_plan: { $ref: './strategy-entities.yaml#/components/schemas/PhasePlan' }
+        aux: { type: array, items: { $ref: './event-entities.yaml#/components/schemas/AuxSpec' } }
+
+    Timing:
+      type: object
+      required: [window_ms, aux_min_ms]
+      properties:
+        window_ms: { type: integer, minimum: 1 }
+        aux_min_ms: { type: integer, minimum: 0 }

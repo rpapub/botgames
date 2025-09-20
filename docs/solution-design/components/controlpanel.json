@@ -1,0 +1,52 @@
+[
+{
+"id": "CP-1",
+"description": "Control panel = HTMX + Jinja templates; no frontend build step; minimal base.html skeleton for HTMX-ready server-rendered UI. ",
+"priority": "High"
+},
+{
+"id": "CP-2",
+"description": "Control panel is a separate UI-only service that talks to backend APIs over HTTP (microservices). Avoid shared imports; exchange JSON only. ",
+"priority": "High"
+},
+{
+"id": "CP-3",
+"description": "Jobs view: list jobs and support Enqueue, Cancel, Refresh via HTMX; poll `/v1/jobs` every 2–3s to update a server-rendered table/rows. ",
+"priority": "High"
+},
+{
+"id": "CP-4",
+"description": "Jobs UI endpoints (proxy): `GET /` renders index with jobs; `POST /v1/jobs` enqueues; `GET /v1/jobs` lists; `POST /v1/jobs/{id}/cancel` cancels. Implemented as FastAPI routes that call the Jobs API via httpx and return Jinja-rendered partials. ",
+"priority": "High"
+},
+{
+"id": "CP-5",
+"description": "Runbooks view: create/run/cancel runbooks and poll list for live updates; row actions show Start or Cancel depending on runbook state; polling via HTMX `hx-trigger=\"load, every 3s\"`. ",
+"priority": "High"
+},
+{
+"id": "CP-6",
+"description": "Live progress: control panel polls `/events` to display an append-only stream with event types `start|done|artifact|error|canceled`. ",
+"priority": "Medium"
+},
+{
+"id": "CP-7",
+"description": "Security: require shared secret header `X-Token` on mutating UI-triggered calls (POST/DELETE) to backend APIs. ",
+"priority": "High"
+},
+{
+"id": "CP-8",
+"description": "Deployment: run control panel as its own Uvicorn app; recommended start order places control panel after backend APIs are up (e.g., jobs-api → runner(s) → controlpanel). ",
+"priority": "Medium"
+},
+{
+"id": "CP-9",
+"description": "Index/Forms: example Jinja templates show an index page with a form using `hx-post` to a server route and a target `<div>` for partial swap. ",
+"priority": "Medium"
+},
+{
+"id": "CP-10",
+"description": "Runbook creation UI allows submitting JSON payloads; optional templating variables `{{VAR}}` may appear in values/URL (substitution handled downstream). ",
+"priority": "Low"
+}
+]

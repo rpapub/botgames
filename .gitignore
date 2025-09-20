@@ -1,0 +1,299 @@
+# BotGames - Automated Gameplay Orchestration System
+# Python microservices with Playwright, FastAPI, and generated SDK
+
+# === Python ===
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+test-results/
+test-output/
+
+# === FastAPI / uvicorn ===
+# Runtime logs
+*.log
+logs/
+
+# === Playwright ===
+# Browser downloads and artifacts
+playwright-report/
+test-results/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# Playwright browsers (downloaded automatically)
+# Note: These are large and can be re-downloaded
+ms-playwright/
+
+# Screenshot outputs from tests
+screenshots/
+videos/
+traces/
+
+# === Environment & Configuration ===
+# Environment variables (contains secrets)
+.env
+.env.local
+.env.development
+.env.test
+.env.production
+.env.staging
+
+# Service-specific env files
+.env.scheduler
+.env.runbook
+.env.runner
+.env.panel
+
+# Configuration overrides (may contain sensitive data)
+config/local.yml
+config/development.yml
+config/production.yml
+local.toml
+local.yaml
+
+# === Development Tools ===
+# Virtual environments (uv creates these)
+.venv/
+venv/
+ENV/
+env/
+.uv/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# ruff
+.ruff_cache/
+
+# pre-commit
+.pre-commit-cache/
+
+# === Generated SDK ===
+# SDK is generated from schemas, should not be manually edited
+/sdk/src/botgames_sdk/models/
+/sdk/src/botgames_sdk/clients/
+/sdk/generated/
+
+# But keep the SDK structure files
+!/sdk/src/botgames_sdk/__init__.py
+!/sdk/src/botgames_sdk/core/
+
+# Generated API documentation
+/sdk/docs/
+openapi-generator-cli.jar
+
+# === IDE & Editors ===
+# VS Code
+.vscode/
+*.code-workspace
+
+# JetBrains
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# Vim
+*.swp
+*.swo
+*~
+
+# Emacs
+*~
+\#*\#
+/.emacs.desktop
+/.emacs.desktop.lock
+*.elc
+auto-save-list
+tramp
+.\#*
+
+# === OS ===
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+Desktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# Linux
+*~
+
+# === Project Specific ===
+# Temporary files from scripts
+temp/
+tmp/
+*.tmp
+*.temp
+
+# Session data and game state (may contain sensitive info)
+sessions/
+gamedata/
+state/
+screenshots/
+recordings/
+
+# Logs from services
+scheduler.log
+runbook.log
+browser-runner.log
+controlpanel.log
+
+# Database files (if using SQLite for development)
+*.db
+*.sqlite
+*.sqlite3
+
+# Build artifacts
+*.whl
+*.tar.gz
+
+# Documentation build outputs
+docs/_build/
+docs/site/
+
+# Task management temporary files
+.projectmanagement/temp/
+.projectmanagement/*.tmp
+
+# === Security ===
+# Never commit these!
+# API keys, tokens, certificates
+*.key
+*.pem
+*.p12
+*.pfx
+secrets.json
+credentials.json
+
+# OAuth tokens
+.token
+tokens/
+
+# Browser session data
+browser-data/
+user-data-dir/
+
+# === Performance & Debugging ===
+# Profiling output
+profile_output/
+*.prof
+
+# Memory dumps
+*.dmp
+
+# Core dumps
+core.*
+
+# === Backup Files ===
+*.bak
+*.backup
+*.old
+*.orig
+*.save
+
+# === Package managers ===
+# uv
+uv.lock
+
+# pip
+pip-log.txt
+pip-delete-this-directory.txt
+
+# === Documentation ===
+# Generated documentation that should be rebuilt
+docs/generated/
+docs/api/
+
+# But keep markdown documentation
+!docs/**/*.md
+
+# === CI/CD ===
+# Build artifacts in CI
+.github/artifacts/
+ci-output/
+
+# Local CI testing
+act/
+
+# === Jupyter (if used for analysis) ===
+.ipynb_checkpoints
+*/.ipynb_checkpoints/*
+
+# IPython
+profile_default/
+ipython_config.py
+
+# === Local development overrides ===
+# Local configuration files developers might create
+local_*
+*_local.*
+override.*
+dev_*
+
+# Personal notes and TODOs (not for version control)
+NOTES.md
+TODO.personal.md
+scratch/
+personal/
